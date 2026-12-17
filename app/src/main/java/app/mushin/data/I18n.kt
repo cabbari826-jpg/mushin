@@ -19,12 +19,13 @@ object I18n {
     private val cache = HashMap<String, String>()
 
     fun init(ctx: Context) {
-        if (map.isEmpty()) runCatching {
+        if (!based) runCatching {
             val m = LinkedHashMap<String, String>()
             ctx.assets.open("en.tsv").bufferedReader().forEachLine { line ->
                 val i = line.indexOf('\t'); if (i > 0) m[line.substring(0, i).replace("\\n", "\n")] = line.substring(i + 1).replace("\\n", "\n")
             }
-            load(m)
+            based = true
+            load(m + added)
         }
         lang = ctx.getSharedPreferences("mushin", Context.MODE_PRIVATE).getString("lang", "ru") ?: "ru"
     }
@@ -41,6 +42,11 @@ object I18n {
         })
         cache.clear()
     }
+
+    /** Adds translations that came with downloaded content. */
+    fun extend(more: Map<String, String>) { if (more.isNotEmpty() && more.any { (k, v) -> map[k] != v }) { added = added + more; load(map + more) } }
+    private var based = false
+    private var added: Map<String, String> = emptyMap()
 
     fun set(ctx: Context, l: String) {
         lang = l

@@ -32,34 +32,56 @@ import app.mushin.ui.components.T
 import app.mushin.ui.components.ts
 import app.mushin.ui.theme.Mu
 
-/** Add a medicine: name and time, in the onboarding's big-field style. */
+/** Add a medicine, or change / delete one ([initial]): name and time, in the onboarding's big-field style. */
 @Composable
-fun AddMedScreen(onBack: () -> Unit, onSave: (String, String, java.time.LocalDate?) -> Unit) {
+fun AddMedScreen(
+    onBack: () -> Unit,
+    onSave: (String, String, java.time.LocalDate?) -> Unit,
+    initial: app.mushin.data.Med? = null,
+    onDelete: (() -> Unit)? = null,
+) {
     var ago by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var time by rememberSaveable { mutableStateOf("09:00") }
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var time by rememberSaveable { mutableStateOf(initial?.time?.let { app.mushin.data.MedTime.normalize(it) ?: it } ?: "09:00") }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var sure by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val good = app.mushin.data.MedTime.normalize(time)
     Screen {
         Column(Modifier.fillMaxSize().imePadding().padding(start = 24.dp, end = 24.dp, top = 60.dp, bottom = 36.dp), verticalArrangement = Arrangement.spacedBy(26.dp)) {
             GlassIconButton(Ic.Back, "Назад", iconSize = 22.dp, onClick = onBack)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
                 T("ЛЕКАРСТВА", ts(14f, 700, Mu.SoftBlue, letterPx = 1.4f))
-                T("Что принимаешь?", ts(34f, 800, letterPx = -.6f, lineHeight = 1.12f))
+                T(if (initial == null) "Что принимаешь?" else "Изменить лекарство", ts(34f, 800, letterPx = -.6f, lineHeight = 1.12f))
                 Field(name, { name = it }, "Название и доза")
-                Field(time, { time = it.filter { c -> c.isDigit() || c == ':' }.take(5) }, "Время, например 09:00")
-                StartedChips(ago) { ago = it }
-                T("Отметка «Принято» появится во вкладке «Я». День начала встанет на шкалу «Лекарства и самочувствие».", ts(15f, 400, Mu.white(.62f), lineHeight = 1.45f))
+                Field(time, { time = app.mushin.data.MedTime.typing(it) }, "Время, например 09:00", number = true)
+                if (tried && good == null) T("Время в виде 09:00 или 21:30", ts(14f, 600, Mu.Red))
+                if (initial == null) StartedChips(ago) { ago = it }
+                if (initial == null) T("Отметка «Принято» появится во вкладке «Я». День начала встанет на шкалу «Лекарства и самочувствие».", ts(15f, 400, Mu.white(.62f), lineHeight = 1.5f))
+                if (onDelete != null) Box(
+                    Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(if (sure) Mu.Red else Mu.white(.1f))
+                        .tap(if (sure) "Да, удалить" else "Удалить лекарство") { if (sure) onDelete() else sure = true }.padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) { T(if (sure) "Да, удалить" else "Удалить лекарство", ts(14f, 700, if (sure) Mu.Black else Mu.Red)) }
             }
-            Row { PrimaryButton("Сохранить") { if (name.isNotBlank()) onSave(name.trim(), time.ifBlank { "09:00" }, if (ago < 0) null else java.time.LocalDate.now().minusDays(ago.toLong())) } }
+            Row {
+                PrimaryButton("Сохранить") {
+                    tried = true
+                    if (name.isNotBlank() && good != null) onSave(name.trim(), good, if (initial != null || ago < 0) null else java.time.LocalDate.now().minusDays(ago.toLong()))
+                }
+            }
         }
     }
 }
 
 @Composable
-fun Field(v: String, on: (String) -> Unit, ph: String) {
+fun Field(v: String, on: (String) -> Unit, ph: String, number: Boolean = false) {
     Glass(RoundedCornerShape(38.dp), Modifier.fillMaxWidth().height(76.dp)) {
         Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.CenterStart) {
             if (v.isEmpty()) T(ph, ts(20f, 600, Mu.white(.42f)))
-            BasicTextField(v, on, Modifier.fillMaxWidth(), singleLine = true, textStyle = ts(20f, 600), cursorBrush = SolidColor(Mu.White))
+            BasicTextField(
+                v, on, Modifier.fillMaxWidth(), singleLine = true, textStyle = ts(20f, 600), cursorBrush = SolidColor(Mu.White),
+                keyboardOptions = if (number) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number) else androidx.compose.foundation.text.KeyboardOptions.Default,
+            )
         }
     }
 }

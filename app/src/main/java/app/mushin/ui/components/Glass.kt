@@ -35,7 +35,7 @@ val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 private val GlassStyle: HazeStyle = HazeDefaults.style(
     backgroundColor = Mu.Black,
     tint = HazeTint(Color.White.copy(alpha = .07f)),
-    blurRadius = 24.dp,
+    blurRadius = 18.dp, // was 24: a little softer, his ask
     noiseFactor = 0f,
 ).copy(fallbackTint = HazeTint(Color(0xFF1C1C1E).copy(alpha = .92f)))
 

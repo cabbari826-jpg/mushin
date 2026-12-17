@@ -79,3 +79,26 @@ object MedTimeline {
         return if (parts.isEmpty()) "$head: " + t("пока мало записей до и после, чтобы сравнить.") else "$head: ${parts.joinToString(", ")}."
     }
 }
+
+/** Medicine times: whatever was typed («1900», «9:00», «9») → «19:00», «09:00»; null if it isn't a time. */
+object MedTime {
+    fun normalize(raw: String): String? {
+        val s = raw.trim().replace('.', ':').replace('-', ':').replace(' ', ':')
+        val (h, m) = if (':' in s) {
+            val p = s.split(':'); if (p.size != 2 || p[0].isEmpty() || p.any { it.length > 2 || !it.all(Char::isDigit) }) return null
+            p[0].toInt() to (p[1].ifEmpty { "0" }.toInt())
+        } else {
+            if (s.isEmpty() || !s.all(Char::isDigit)) return null
+            when (s.length) { 1, 2 -> s.toInt() to 0; 3 -> s.take(1).toInt() to s.drop(1).toInt(); 4 -> s.take(2).toInt() to s.drop(2).toInt(); else -> return null }
+        }
+        if (h !in 0..23 || m !in 0..59) return null
+        return "%02d:%02d".format(h, m)
+    }
+
+    /** What the field shows while typing: digits only get a colon after the hour («19» → «19», «190» → «19:0»). */
+    fun typing(raw: String): String {
+        if (':' in raw) { val p = raw.filter { it.isDigit() || it == ':' }; val i = p.indexOf(':'); return (p.take(i).take(2) + ":" + p.drop(i + 1).filter(Char::isDigit).take(2)) }
+        val d = raw.filter(Char::isDigit).take(4)
+        return if (d.length > 2) d.take(2) + ":" + d.drop(2) else d
+    }
+}

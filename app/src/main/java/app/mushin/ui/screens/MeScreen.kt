@@ -70,6 +70,7 @@ fun MeScreen(
     todayFx: Set<String> = emptySet(),
     onFx: (String) -> Unit = {},
     onTimeline: () -> Unit = {},
+    onEditMed: (Long) -> Unit = {},
     lockOn: Boolean = false,
     hapticsOn: Boolean = true,
     worryLabel: String = "Выкл",
@@ -131,14 +132,16 @@ fun MeScreen(
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                     meds.forEach { m ->
                         val on = m.id in taken
+                        // the name opens it for changes, the pill marks today's dose
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 64.dp).tap(m.name) { onTake(m.id) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                T(m.name, ts(16f, 700)); T(m.time + " · каждый день", ts(13f, 400, Mu.white(.62f)))
+                            Column(Modifier.weight(1f).tap("Изменить: " + m.name) { onEditMed(m.id) }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                T(m.name, ts(16f, 700))
+                                Row { T(m.time + " · каждый день", ts(13f, 400, Mu.white(.62f))); T(" · изменить", ts(13f, 600, Mu.SoftBlue)) }
                             }
-                            Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Mu.Green else Mu.white(.1f)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Mu.Green else Mu.white(.1f)).tap(m.name) { onTake(m.id) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                                 T(if (on) "Принято" else "Отметить", ts(13f, 800, if (on) Color(0xFF06200F) else Mu.White))
                             }
                         }

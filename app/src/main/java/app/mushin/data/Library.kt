@@ -3,7 +3,11 @@ package app.mushin.data
 import androidx.compose.ui.graphics.Color
 import app.mushin.ui.theme.Mu
 
-/** Articles, quotes and exercises of the «Читать» tab. Written for Mushin; no network. */
+/**
+ * Articles, quotes and exercises of the «Читать» tab, written for Mushin. The built-in set ships with the
+ * app; more comes from content/library.json in the public repository (see [LibraryFeed]), so the shelf
+ * grows without an app update. Quotes and the shelf order change every day.
+ */
 object Library {
     data class Article(val id: String, val title: String, val tag: String, val minutes: Int, val color: Color, val accent: Color, val feelings: Set<String>, val body: List<String>, val tryToday: String, val sources: List<Source> = emptyList())
     /** A page the article is based on; [urlEn] when the site has another language version. */
@@ -23,7 +27,7 @@ object Library {
     data class Quote(val text: String, val author: String, val book: String, val color: Color)
     data class Exercise(val id: String, val title: String, val meta: String, val color: Color, val speed: Float, val steps: List<String> = emptyList())
 
-    val articles = listOf(
+    val builtInArticles = listOf(
         Article(
             "waiting", "Почему ожидание выматывает сильнее плохих новостей", "Тревога", 6, Mu.Magenta, Color(0xFFDE82E8),
             setOf("Тревога", "Напряжение", "Страх"),
@@ -84,14 +88,14 @@ object Library {
         ),
     )
 
-    val quotes = listOf(
+    val builtInQuotes = listOf(
         Quote("Есть многое, что пугает нас больше, чем мучит, и воображение страдает чаще, чем действительность", "Сенека", "Письма к Луцилию, XIII", Mu.Magenta),
         Quote("Если тебя огорчает что-то внешнее, то не оно тебе досаждает, а твоё суждение о нём", "Марк Аврелий", "Наедине с собой, VIII", Mu.Blue),
         Quote("Волны не остановить, но можно научиться сёрфингу", "Джон Кабат-Зинн", "Куда бы ты ни шёл, ты уже там", Mu.Green),
         Quote("У человека можно отнять всё, кроме последней свободы: выбирать своё отношение к обстоятельствам", "Виктор Франкл", "Сказать жизни «Да!»", Mu.Yellow),
     )
 
-    val exercises = listOf(
+    val builtInExercises = listOf(
         Exercise("worries", "Время для тревог", "15 минут вечером · тревога, руминация", Mu.Magenta, 7f),
         Exercise("breath", "Дыхание с каплей", "2 минуты · когда накрывает", Mu.Blue, 6f),
         Exercise(
@@ -115,9 +119,22 @@ object Library {
         ),
     )
 
-    /** The article that fits today: the most frequent feeling of the last few days. */
-    fun forToday(entries: List<Entry>): Article {
+    private val extra = androidx.compose.runtime.mutableStateOf(LibraryFeed.Shelf())
+    /** Built-in plus downloaded; a downloaded item with the same id replaces the built-in one. */
+    val articles: List<Article> get() = merge(builtInArticles, extra.value.articles) { it.id }
+    val quotes: List<Quote> get() = merge(builtInQuotes, extra.value.quotes) { it.text }
+    val exercises: List<Exercise> get() = merge(builtInExercises, extra.value.exercises) { it.id }
+    fun setExtra(s: LibraryFeed.Shelf) { extra.value = s }
+    private fun <T> merge(a: List<T>, b: List<T>, key: (T) -> String): List<T> { val ids = b.map(key).toSet(); return a.filter { key(it) !in ids } + b }
+
+    /** Turns a list by the day of the year, so each day starts somewhere else. */
+    fun <T> ofDay(list: List<T>, day: java.time.LocalDate = java.time.LocalDate.now()): List<T> =
+        if (list.isEmpty()) list else { val k = day.dayOfYear % list.size; list.drop(k) + list.take(k) }
+
+    /** The article that fits today: the most frequent feeling of the last few days; with no clue, a different one each day. */
+    fun forToday(entries: List<Entry>, day: java.time.LocalDate = java.time.LocalDate.now()): Article {
         val recent = entries.take(8).flatMap { it.felt }.groupingBy { it.name }.eachCount()
-        return articles.maxByOrNull { a -> a.feelings.sumOf { recent[it] ?: 0 } }?.takeIf { a -> a.feelings.any { (recent[it] ?: 0) > 0 } } ?: articles[0]
+        val shelf = ofDay(articles, day)
+        return shelf.maxByOrNull { a -> a.feelings.sumOf { recent[it] ?: 0 } }?.takeIf { a -> a.feelings.any { (recent[it] ?: 0) > 0 } } ?: shelf[0]
     }
 }

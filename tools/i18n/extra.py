@@ -105,3 +105,5 @@ T.update({"Название, код или сокращение: 6B00, ПТСР"
 T.update({"Записи и настройки останутся на месте.":"Your entries and settings stay as they are.","Обновить":"Update","Позже":"Later","Не скачалось. Ещё раз":"Download failed. Try again",
 "Обновления":"Updates","Это последняя версия":"You have the latest version"})
 T.update({"Не сегодня":"Not today"})
+T.update({"Изменить лекарство":"Change medicine","Время в виде 09:00 или 21:30":"Time like 09:00 or 21:30","Да, удалить":"Yes, delete","Удалить лекарство":"Delete medicine"," · изменить":" · edit"})
+T.update({"Квадратное дыхание":"Box breathing"})

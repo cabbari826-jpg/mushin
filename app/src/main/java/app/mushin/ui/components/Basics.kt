@@ -1,5 +1,10 @@
 package app.mushin.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -87,12 +92,52 @@ enum class Tab(val label: String, val icon: String) {
     Now("Сейчас", Ic.TabNow), Diary("Дневник", Ic.TabDiary), Read("Читать", Ic.TabRead), Me("Я", Ic.TabMe)
 }
 
-/** The four big tabs in one glass capsule (bottom 26, sides 14, height 78, radius 39). */
+/**
+ * The four big tabs in one glass capsule (bottom 26, sides 14, height 78, radius 39). As on the iPhone,
+ * a finger can slide along the capsule: the light pill follows it, ticks on each tab, and the tab under
+ * it opens on release.
+ */
 @Composable
 fun TabCapsule(current: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) {
+    val tabs = Tab.entries
+    val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    val now by androidx.compose.runtime.rememberUpdatedState(current)
+    var w by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var drag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.toPx() }
+    val cell = ((w - gap * (tabs.size - 1)) / tabs.size).coerceAtLeast(1f)
+    val step = cell + gap
+    val maxX = step * (tabs.size - 1)
+    val hover = drag?.let { ((it / step) + .5f).toInt().coerceIn(0, tabs.size - 1) } ?: tabs.indexOf(current)
+    val target = drag ?: (tabs.indexOf(current) * step)
+    val x by androidx.compose.animation.core.animateFloatAsState(
+        target, if (drag != null) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(.8f, 500f), label = "pill",
+    )
     Glass(RoundedCornerShape(39.dp), modifier.padding(horizontal = 14.dp).fillMaxWidth().height(78.dp)) {
-        Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Tab.entries.forEach { t -> TabItem(t, t == current) { onSelect(t) } }
+        Box(
+            Modifier.fillMaxWidth().padding(6.dp).onSizeChanged { w = it.width }
+                .pointerInput(Unit) {
+                    var last = -1
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> drag = (o.x - cell / 2).coerceIn(0f, maxX); last = -1 },
+                        onDragEnd = { val i = ((drag ?: 0f) / step + .5f).toInt().coerceIn(0, tabs.size - 1); drag = null; if (tabs[i] != now) select(tabs[i]) },
+                        onDragCancel = { drag = null },
+                    ) { ch, dx ->
+                        ch.consume()
+                        drag = ((drag ?: 0f) + dx).coerceIn(0f, maxX)
+                        val i = ((drag ?: 0f) / step + .5f).toInt()
+                        if (i != last) { if (last >= 0) Haptics.tick(); last = i }
+                    }
+                },
+        ) {
+            if (w > 0) Box(
+                Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }
+                    .width(with(androidx.compose.ui.platform.LocalDensity.current) { cell.toDp() }).fillMaxHeight()
+                    .clip(RoundedCornerShape(33.dp)).background(Mu.white(.16f)),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                tabs.forEachIndexed { i, t -> TabItem(t, i == hover) { onSelect(t) } }
+            }
         }
     }
 }
@@ -101,8 +146,7 @@ fun TabCapsule(current: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> U
 private fun RowScope.TabItem(t: Tab, on: Boolean, onClick: () -> Unit) {
     val fg = if (on) Mu.White else Mu.white(.66f)
     Column(
-        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(33.dp))
-            .background(if (on) Mu.white(.16f) else Color.Transparent).tap(t.label, Role.Tab, onClick),
+        Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(33.dp)).tap(t.label, Role.Tab, onClick),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

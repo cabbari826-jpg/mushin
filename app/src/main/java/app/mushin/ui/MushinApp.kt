@@ -65,6 +65,7 @@ sealed interface Route {
     data object Wrapped : Route
     data class Visit(val period: Int = 1) : Route
     data object AddMed : Route
+    data class EditMed(val id: Long) : Route
     data object Backup : Route
     data class Article(val id: String) : Route
     data class Exercise(val id: String) : Route
@@ -143,6 +144,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun addMed(name: String, time: String, started: LocalDate? = null) = viewModelScope.launch {
         db.putMed(Med(name = name, time = time))
         if (started != null) extrasStore.update { it.copy(medLog = it.medLog + MedEvent(started.toString(), name.trim())) }
+    }
+    /** Changes a medicine; a new name is carried over to its start days on the timeline. */
+    fun editMed(id: Long, name: String, time: String) = viewModelScope.launch {
+        val old = meds.value.firstOrNull { it.id == id } ?: return@launch
+        db.putMed(old.copy(name = name, time = time))
+        if (old.name != name) extrasStore.update { e -> e.copy(medLog = e.medLog.map { if (it.name == old.name) it.copy(name = name) else it }) }
+    }
+    fun deleteMed(id: Long) = viewModelScope.launch { db.deleteMed(id) }
+    /** Times saved before the time check («1900») become «19:00». */
+    init {
+        viewModelScope.launch {
+            db.allMeds().forEach { m -> val t = MedTime.normalize(m.time); if (t != null && t != m.time) db.putMed(m.copy(time = t)) }
+        }
     }
     /** One tap on a side effect: on for today, tap again to take it back. */
     fun toggleFx(name: String, day: LocalDate = LocalDate.now()) = viewModelScope.launch {
@@ -378,7 +392,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
                 app.mushin.ui.screens.MeScreen(
                     profile ?: Profile(), entries.size, Patterns.find(entries, sleepList), meds, taken,
-                    onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) },
+                    onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onEditMed = { m.go(Route.EditMed(it)) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) },
                     onSetting = { st ->
                         when (st) {
                             app.mushin.ui.screens.Setting.Tremor -> m.go(Route.Sensors)
@@ -473,7 +487,14 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 profile?.let { m.saveProfile(it.copy(closeName = n, closePhone = ph)) }; m.back()
             }
             Route.Backup -> app.mushin.ui.screens.BackupScreen(onBack = { m.back() })
-            Route.AddMed -> app.mushin.ui.screens.AddMedScreen(onBack = { m.back() }) { n, t, d -> m.addMed(n, t, d); m.back() }
+            Route.AddMed -> app.mushin.ui.screens.AddMedScreen(onBack = { m.back() }, onSave = { n, t, d -> m.addMed(n, t, d); m.back() })
+            is Route.EditMed -> {
+                val med = meds.firstOrNull { it.id == r.id }
+                if (med == null) androidx.compose.runtime.LaunchedEffect(Unit) { m.back() }
+                else androidx.compose.runtime.key(med.id) {
+                    app.mushin.ui.screens.AddMedScreen(onBack = { m.back() }, onSave = { n, t, _ -> m.editMed(med.id, n, t); m.back() }, initial = med, onDelete = { m.deleteMed(med.id); m.back() })
+                }
+            }
             Route.MedTimeline -> {
                 val ex by m.extras.collectAsState()
                 app.mushin.ui.screens.MedTimelineScreen(entries, sleepList, ex.medLog, ex.sideFx, onFx = { m.toggleFx(it) }, onBack = { m.back() }, onDoctor = { m.export(1) })
@@ -513,7 +534,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
     }
     // once per start, quietly: is there a newer Mushin on GitHub?
     val onTabs = m.route is Route.Tabs
-    androidx.compose.runtime.LaunchedEffect(onTabs) { if (onTabs) m.checkUpdate(ctx0.applicationContext, false) }
+    androidx.compose.runtime.LaunchedEffect(onTabs) { if (onTabs) { m.checkUpdate(ctx0.applicationContext, false); app.mushin.data.LibraryFeed.refresh(ctx0.applicationContext) } }
     val upd = m.update
     if (upd != null && m.route is Route.Tabs && !Lock.shut && !m.care && !m.offerLock)
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {

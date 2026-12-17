@@ -61,7 +61,8 @@ object Updater {
     /** Set by tests instead of the network. */
     var fetch: (suspend (String) -> String?)? = null
 
-    private suspend fun get(url: String): String? = fetch?.let { return it(url) } ?: withContext(Dispatchers.IO) {
+    /** A plain GET of a public file; null on any failure. Tests replace it with [fetch]. */
+    suspend fun get(url: String): String? = fetch?.let { return it(url) } ?: withContext(Dispatchers.IO) {
         runCatching {
             (URL(url).openConnection() as HttpURLConnection).run {
                 connectTimeout = 10_000; readTimeout = 15_000

@@ -17,6 +17,8 @@ import app.mushin.data.Felt
 import app.mushin.data.I18n
 import app.mushin.data.MedEvent
 import app.mushin.data.MushinDb
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.performTextReplacement
 import app.mushin.data.Profile
 import app.mushin.data.ProfileStore
 import app.mushin.data.SideFx
@@ -30,6 +32,10 @@ import app.mushin.ui.screens.WorriesScreen
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -244,6 +250,63 @@ class FeaturesTest {
         hour = 18; step(800)
         assertTrue(!has("Как спалось?"))
         app.mushin.ui.screens.SleepClock.hour = { 9 }
+    }
+
+
+    @Test fun medicineCanBeChangedAndDeleted() {
+        runBlocking {
+            MushinDb.get(ctx).entries().clearMeds()
+            MushinDb.get(ctx).entries().putMed(app.mushin.data.Med(name = "Витамин D", time = "1900"))
+            ProfileStore(ctx).save(Profile(onboarded = true, name = "J"))
+        }
+        rule.mainClock.autoAdvance = false
+        rule.setContent { MushinApp() }
+        step(9000)
+        tapText("Я"); step(800)
+        repeat(20) { if (!has("19:00 · каждый день")) { Thread.sleep(50); step(200) } }
+        assertTrue("old time fixed", has("19:00 · каждый день"))
+        rule.onAllNodesWithContentDescription("Изменить: Витамин D")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(800)
+        assertTrue(has("Изменить лекарство"))
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[1].performTextReplacement("2575"); step(400)
+        tapText("Сохранить"); step(600)
+        assertTrue("bad time is refused", has("Время в виде 09:00 или 21:30"))
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[1].performTextReplacement("0830"); step(400)
+        rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0].performTextReplacement("Витамин D3"); step(400)
+        tapText("Сохранить"); step(800)
+        repeat(20) { if (!has("08:30 · каждый день")) { Thread.sleep(50); step(200) } }
+        assertTrue(has("Витамин D3") && has("08:30 · каждый день"))
+        // deleting is checked on the screen alone (deleteAsksOnce): the paused test clock and this screen don't mix
+        runBlocking { MushinDb.get(ctx).entries().clearMeds() }
+    }
+
+
+    @Test fun deleteAsksOnce() {
+        var deleted = false
+                rule.setContent { app.mushin.ui.screens.AddMedScreen({}, { _, _, _ -> }, initial = app.mushin.data.Med(id = 1, name = "Витамин D", time = "99"), onDelete = { deleted = true }) }
+        rule.waitForIdle()
+        tapText("Сохранить"); rule.waitForIdle()
+        assertTrue("save shows error", has("Время в виде 09:00 или 21:30"))
+        rule.onAllNodesWithContentDescription("Удалить лекарство")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        assertTrue("confirm shown", has("Да, удалить"))
+        rule.onAllNodesWithContentDescription("Да, удалить")[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        assertTrue(deleted)
+    }
+
+
+    @Test fun swipeAlongTabsOpensTheTabUnderTheFinger() {
+        var tab by androidx.compose.runtime.mutableStateOf(app.mushin.ui.components.Tab.Now)
+        rule.setContent {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(390.dp, 844.dp)) {
+                app.mushin.ui.components.TabCapsule(tab, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) { tab = it }
+            }
+        }
+        rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Сейчас")[0].performTouchInput { swipe(center, center + androidx.compose.ui.geometry.Offset(width * 3.2f, 0f), 400) }
+        rule.waitForIdle()
+        assertEquals(app.mushin.ui.components.Tab.Me, tab)
+        rule.onAllNodesWithContentDescription("Я")[0].performTouchInput { swipe(center, center - androidx.compose.ui.geometry.Offset(width * 1.1f, 0f), 300) }
+        rule.waitForIdle()
+        assertEquals(app.mushin.ui.components.Tab.Read, tab)
     }
 
 }

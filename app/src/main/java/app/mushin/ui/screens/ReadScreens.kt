@@ -90,7 +90,7 @@ fun ReaderScreen(
                 }
             }
             Lab("Ещё для тебя", Modifier.padding(top = 8.dp))
-            Library.articles.filter { it.id != today.id }.forEach { a ->
+            Library.ofDay(Library.articles).filter { it.id != today.id }.forEach { a ->
                 Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth().tap(a.title) { onArticle(a.id) }) {
                     Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).softDisc(a.color.copy(alpha = .55f), 26.dp, 10.dp)) { Box(Modifier.size(52.dp).clip(CircleShape).background(a.color)) }
@@ -102,7 +102,10 @@ fun ReaderScreen(
             }
             Lab("Из книг", Modifier.padding(top = 8.dp))
             Row(Modifier.padding(horizontal = 0.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Library.quotes.forEachIndexed { i, q ->
+                // saved quotes keep their place in the full list; the shelf starts at a new quote each day
+                val all = Library.quotes
+                Library.ofDay(all).forEach { q ->
+                    val i = all.indexOf(q)
                     val on = i in saved
                     Glass(RoundedCornerShape(34.dp), Modifier.width(290.dp).height(250.dp)) {
                         Blob(q.color, 110.dp, 8f, Modifier.align(Alignment.TopEnd).offset(30.dp, (-30).dp))

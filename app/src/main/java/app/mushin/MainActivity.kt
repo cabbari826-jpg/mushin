@@ -18,6 +18,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState)
         app.mushin.data.I18n.init(this)
         app.mushin.data.Dx.init(this)
+        app.mushin.data.LibraryFeed.load(this)
         app.mushin.ui.components.Haptics.init(this)
         Lock.init(this)
         if (savedInstanceState == null) take(intent)

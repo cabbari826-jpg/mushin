@@ -55,4 +55,19 @@ class MedTimelineTest {
         assertTrue(r, "Смена схемы и самочувствие:" in r && "После начала Буспирон" in r)
         assertTrue(r, "Побочные эффекты (отмечены в приложении):" in r && "• Дрожь: 2 дня" in r)
     }
+
+    @Test fun medTimesAreReadWhateverWayTyped() {
+        assertEquals("19:00", MedTime.normalize("1900"))
+        assertEquals("09:00", MedTime.normalize("9:00"))
+        assertEquals("09:00", MedTime.normalize("9"))
+        assertEquals("08:30", MedTime.normalize("830"))
+        assertEquals("21:05", MedTime.normalize("21.05"))
+        assertEquals(null, MedTime.normalize("2500"))
+        assertEquals(null, MedTime.normalize("19:75"))
+        assertEquals(null, MedTime.normalize("утро"))
+        assertEquals("19:00", MedTime.typing("1900"))
+        assertEquals("19", MedTime.typing("19"))
+        assertEquals("9:0", MedTime.typing("9:0"))
+    }
+
 }

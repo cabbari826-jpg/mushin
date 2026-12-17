@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -130,7 +131,8 @@ private fun EmptyNow(onWrite: () -> Unit, onVoice: () -> Unit) {
         val t = loop(6f)
         val k = keyframes(t, floatArrayOf(0f, .5f, 1f), arrayOf(floatArrayOf(1f, .55f), floatArrayOf(1.12f, .9f), floatArrayOf(1f, .55f)))
         Box(Modifier.size(180.dp).tap("Отметить состояние", onClick = onWrite), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(240.dp).graphicsLayer { scaleX = k[0]; scaleY = k[0]; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
+            // the layer must hold the whole glow (radius 120 + 2.5·40, ×1.12 breathing), or its edge shows as a square
+            Box(Modifier.requiredSize(500.dp).graphicsLayer { scaleX = k[0]; scaleY = k[0]; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
             Glass(CircleShape, Modifier.size(180.dp)) {}
             SvgIcon(Ic.Plus, 44.dp, strokeWidth = 1.6f)
         }
