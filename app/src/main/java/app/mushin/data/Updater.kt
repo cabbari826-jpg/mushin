@@ -19,7 +19,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Updates from GitHub Releases: asks the public API for the latest release, and if its version is newer,
+ * Updates from GitHub: reads latest.json on the public repository's «releases» branch, and if its version is newer,
  * downloads the APK and hands it to Android's installer. Sends nothing about the user, only a plain GET.
  */
 object Updater {
@@ -37,13 +37,25 @@ object Updater {
         return false
     }
 
-    /** The GitHub «latest release» JSON → the release, if it has an .apk asset. */
+    /** Where the newest version is described: a small JSON file on the repository's «releases» branch. */
+    const val LATEST = "https://raw.githubusercontent.com/$REPO/releases/latest.json"
+    private const val BASE = "https://raw.githubusercontent.com/$REPO/releases/"
+
+    /**
+     * latest.json → the release. Accepts our own {"version","apk","notes"} (apk may be a file name next to
+     * latest.json) and GitHub's «latest release» JSON with an .apk asset.
+     */
     fun parse(json: String): Release? = runCatching {
         val o = Json.parseToJsonElement(json).jsonObject
-        val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
+        fun str(k: String) = o[k]?.jsonPrimitive?.contentOrNull
+        str("version")?.let { v ->
+            val apk = str("apk")?.takeIf { it.endsWith(".apk") } ?: return null
+            return Release(v.removePrefix("v"), if (apk.startsWith("https://")) apk else BASE + apk, (str("notes") ?: "").trim())
+        }
+        val tag = str("tag_name") ?: return null
         val apk = o["assets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { (it["name"]?.jsonPrimitive?.contentOrNull ?: "").endsWith(".apk") }
             ?.get("browser_download_url")?.jsonPrimitive?.contentOrNull ?: return null
-        Release(tag.removePrefix("v"), apk, (o["body"]?.jsonPrimitive?.contentOrNull ?: "").trim())
+        Release(tag.removePrefix("v"), apk, (str("body") ?: "").trim())
     }.getOrNull()
 
     /** Set by tests instead of the network. */
@@ -53,7 +65,7 @@ object Updater {
         runCatching {
             (URL(url).openConnection() as HttpURLConnection).run {
                 connectTimeout = 10_000; readTimeout = 15_000
-                setRequestProperty("Accept", "application/vnd.github+json"); setRequestProperty("User-Agent", "Mushin-app")
+                setRequestProperty("User-Agent", "Mushin-app")
                 if (responseCode != 200) null else inputStream.bufferedReader().readText()
             }
         }.getOrNull()
@@ -65,7 +77,7 @@ object Updater {
         val now = System.currentTimeMillis()
         if (!force && now - p.getLong("updateCheck", 0) < EVERY_MS) return null
         p.edit().putLong("updateCheck", now).apply()
-        val r = get("https://api.github.com/repos/$REPO/releases/latest")?.let(::parse) ?: return null
+        val r = get(LATEST)?.let(::parse) ?: return null
         return r.takeIf { newer(it.version, current) }
     }
 

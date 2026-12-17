@@ -26,4 +26,12 @@ class UpdaterTest {
         assertNull(Updater.parse("""{"tag_name":"v1","assets":[]}"""))
         assertNull(Updater.parse("not json"))
     }
+
+    @Test fun parsesLatestJson() {
+        val r = Updater.parse("""{"version":"0.4.5","apk":"mushin-0.4.5.apk","notes":"Новое"}""")!!
+        assertEquals("0.4.5", r.version)
+        assertEquals("https://raw.githubusercontent.com/cabbari826-jpg/mushin/releases/mushin-0.4.5.apk", r.apk)
+        assertEquals("Новое", r.notes)
+        assertNull(Updater.parse("""{"version":"0.4.5","apk":"x.zip"}"""))
+    }
 }

@@ -3,12 +3,12 @@
 A calm mood diary for Android. Write or say how you feel, and the feelings appear as coloured drops whose size shows how strong they are.
 
 - Everything stays on the phone: emotion hints come from a local dictionary and a small model that learns on the device. No accounts, no analytics.
-- The only network request is a check of this repository's latest release, so the app can offer an update.
+- The only network request is a check of `latest.json` on this repository's `releases` branch, so the app can offer an update.
 - Russian and English interface.
 
 ## Install
 
-Download the APK from [Releases](../../releases/latest). Later versions install over it from inside the app («Я → Обновления»).
+Download the newest APK from the [releases branch](../../tree/releases). Later versions install over it from inside the app («Я → Обновления»).
 
 ## Build
 

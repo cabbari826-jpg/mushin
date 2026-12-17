@@ -14,8 +14,8 @@ android {
         applicationId = "app.mushin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.4.3"
+        versionCode = 15
+        versionName = "0.4.4"
     }
 
     buildTypes {
