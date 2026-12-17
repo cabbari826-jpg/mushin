@@ -31,6 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w390dp-h844dp-xxhdpi")
 class ScreensShot {
+    init { app.mushin.ui.screens.SleepClock.hour = { 9 } }
     @get:Rule val rule = createComposeRule()
     @org.junit.Before fun lang() { EnMode.sfx() }
 

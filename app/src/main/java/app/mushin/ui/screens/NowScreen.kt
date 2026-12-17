@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -75,8 +77,22 @@ fun NowScreen(
     Screen(overlay = {
         SosPill(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 20.dp), onSos)
         TabCapsule(Tab.Now, Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp), onTab)
-        if (today == null) SleepAsk(sleep, onSleep, Modifier.align(Alignment.BottomCenter).padding(start = 14.dp, end = 14.dp, bottom = 120.dp))
-        else SleepPills(sleep, onSleep, Modifier.padding(start = 16.dp, end = 16.dp, top = 556.dp))
+        // «Как спалось?» asks only in the first half of the day and only until answered or put off for today.
+        // An answer stays on screen for a moment, then the card goes away.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val day = java.time.LocalDate.now().toString()
+        val prefs = ctx.getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE)
+        var skipped by androidx.compose.runtime.remember(day) { androidx.compose.runtime.mutableStateOf(prefs.getString("sleepSkip", "") == day) }
+        var justAnswered by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(justAnswered) { if (justAnswered) { kotlinx.coroutines.delay(2500); justAnswered = false } }
+        val ask = (sleep?.mark ?: 0) == 0 && !skipped && SleepClock.hour() < SLEEP_ASK_UNTIL
+        val answer: (Int?, Int) -> Unit = { mark, h -> onSleep(mark, h); if ((mark ?: 0) > 0) justAnswered = true }
+        val later = { prefs.edit().putString("sleepSkip", day).apply(); skipped = true }
+        androidx.compose.animation.AnimatedVisibility(ask || justAnswered, Modifier.align(if (today == null) Alignment.BottomCenter else Alignment.TopStart),
+            enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+            if (today == null) SleepAsk(sleep, answer, later, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 120.dp))
+            else SleepPills(sleep, answer, later, Modifier.padding(start = 16.dp, end = 16.dp, top = 556.dp))
+        }
         // the entry complains about sleep or names a short night: one quiet link to the sleep article
         if (today != null && onSleepTip != null) SleepTip(Modifier.align(Alignment.TopCenter).padding(top = 694.dp), onSleepTip)
     }) {
@@ -171,7 +187,7 @@ private fun OrbitBlob(color: Color, x: Int, y: Int, size: Int, path: Array<Float
 
 /** Screen 2's sleep card: five blobs and hours, then a one-line summary. */
 @Composable
-private fun SleepAsk(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, modifier: Modifier) {
+private fun SleepAsk(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, onLater: () -> Unit, modifier: Modifier) {
     val hours = sleep?.hours ?: 6
     Glass(RoundedCornerShape(32.dp), modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -190,8 +206,8 @@ private fun SleepAsk(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, modifier: Modi
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    T("ужасно", ts(12f, 600, Mu.white(.5f))); T("отлично", ts(12f, 600, Mu.white(.5f)))
+                Row(Modifier.fillMaxWidth().height(24.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    T("ужасно", ts(12f, 600, Mu.white(.5f))); Later(onLater, Modifier); T("отлично", ts(12f, 600, Mu.white(.5f)))
                 }
             } else {
                 val i = sleep.mark - 1
@@ -209,6 +225,20 @@ private fun SleepAsk(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, modifier: Modi
         }
     }
 }
+
+/** Puts the sleep question off until tomorrow. */
+@Composable
+private fun Later(onClick: () -> Unit, modifier: Modifier) {
+    Box(modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).tap("Не сегодня", onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        T("Не сегодня", ts(13f, 600, Mu.white(.55f)))
+    }
+}
+
+/** Until this hour the home screen asks about the night; later in the day it doesn't. */
+const val SLEEP_ASK_UNTIL = 16
+
+/** The clock the sleep question looks at; tests fix it. */
+object SleepClock { var hour: () -> Int = { java.time.LocalTime.now().hour } }
 
 @Composable
 private fun RoundSmall(sign: String, label: String, onClick: () -> Unit) {
@@ -230,7 +260,7 @@ private fun SleepTip(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SleepPills(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, modifier: Modifier) {
+private fun SleepPills(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, onLater: () -> Unit, modifier: Modifier) {
     val labels = listOf("Ужасно", "Плохо", "Так себе", "Хорошо", "Отлично")
     val hours = sleep?.hours ?: 6
     val pick = (sleep?.mark ?: 0) - 1
@@ -252,6 +282,7 @@ private fun SleepPills(sleep: Sleep?, onSleep: (Int?, Int) -> Unit, modifier: Mo
                     ) { T("${i + 1}", ts(13f, 700, if (on) Mu.Ink else Mu.White)) }
                 }
             }
+            if (pick < 0) Later(onLater, Modifier.align(Alignment.CenterHorizontally))
         }
     }
 }

@@ -1,5 +1,7 @@
 package app.mushin
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -45,6 +47,7 @@ import java.time.ZoneId
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w390dp-h844dp-xxhdpi")
 class FeaturesTest {
+    init { app.mushin.ui.screens.SleepClock.hour = { 9 } }
     @get:Rule val rule = createComposeRule()
     private val ctx get() = ApplicationProvider.getApplicationContext<android.app.Application>()
     private fun step(ms: Long = 400) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
@@ -213,6 +216,34 @@ class FeaturesTest {
         // finish the questionnaire: both picks are saved as ids
         repeat(12) { if (saved == null) { if (has("Как ты сейчас?")) tapText("Как ты сейчас?") else tapText("Дальше"); step(600) } }
         assertEquals(setOf("11:6B40", "11:6B00"), saved?.diagnoses)
+    }
+
+
+    @Test fun sleepQuestionDoesNotHangOnHome() {
+        var sleep by androidx.compose.runtime.mutableStateOf<app.mushin.data.Sleep?>(null)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { app.mushin.ui.screens.NowScreen(null, sleep, { m, h -> sleep = app.mushin.data.Sleep(java.time.LocalDate.now().toString(), m ?: 0, h) }, {}, {}, {}, {}) }
+        step(600)
+        assertTrue(has("Как спалось?"))
+        // an answer shows for a moment, then the card goes away
+        tapText("4"); step(600)
+        assertTrue(has("Сон: хорошо · ≈ 6 ч"))
+        step(4000)
+        assertTrue(!has("Сон: хорошо · ≈ 6 ч") && !has("Как спалось?"))
+    }
+
+    @Test fun sleepQuestionCanWaitAndSleepsInTheEvening() {
+        rule.mainClock.autoAdvance = false
+        var hour by androidx.compose.runtime.mutableStateOf(9)
+        app.mushin.ui.screens.SleepClock.hour = { hour }
+        rule.setContent { androidx.compose.runtime.key(hour) { app.mushin.ui.screens.NowScreen(null, null, { _, _ -> }, {}, {}, {}, {}) } }
+        step(600)
+        tapText("Не сегодня"); step(800)
+        assertTrue(!has("Как спалось?"))
+        ctx.getSharedPreferences("mushin", 0).edit().remove("sleepSkip").commit()
+        hour = 18; step(800)
+        assertTrue(!has("Как спалось?"))
+        app.mushin.ui.screens.SleepClock.hour = { 9 }
     }
 
 }

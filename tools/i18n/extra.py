@@ -104,3 +104,4 @@ T.update({"Название, код или сокращение: 6B00, ПТСР"
 "Ничего не нашлось. Попробуй код из справки или другое слово.":"Nothing found. Try the code from your medical note or another word."})
 T.update({"Записи и настройки останутся на месте.":"Your entries and settings stay as they are.","Обновить":"Update","Позже":"Later","Не скачалось. Ещё раз":"Download failed. Try again",
 "Обновления":"Updates","Это последняя версия":"You have the latest version"})
+T.update({"Не сегодня":"Not today"})
