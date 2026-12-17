@@ -1,0 +1,218 @@
+package app.mushin
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
+import androidx.test.core.app.ApplicationProvider
+import app.mushin.data.Entry
+import app.mushin.data.Extras
+import app.mushin.data.ExtrasStore
+import app.mushin.data.Felt
+import app.mushin.data.I18n
+import app.mushin.data.MedEvent
+import app.mushin.data.MushinDb
+import app.mushin.data.Profile
+import app.mushin.data.ProfileStore
+import app.mushin.data.SideFx
+import app.mushin.data.Sleep
+import app.mushin.ui.MushinApp
+import app.mushin.ui.components.Haptics
+import app.mushin.ui.screens.HereSteps
+import app.mushin.ui.screens.LockScreen
+import app.mushin.ui.screens.MedTimelineScreen
+import app.mushin.ui.screens.WorriesScreen
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** Lock, medicines timeline, side effects, grounding, worry time, haptics: taps and screenshots. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w390dp-h844dp-xxhdpi")
+class FeaturesTest {
+    @get:Rule val rule = createComposeRule()
+    private val ctx get() = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private fun step(ms: Long = 400) { rule.mainClock.advanceTimeBy(ms); rule.waitForIdle() }
+    private fun tapText(t: String) { rule.onAllNodesWithText(t)[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+    private fun has(t: String) = rule.onAllNodesWithText(t).fetchSemanticsNodes().isNotEmpty()
+
+    @Before fun setup() {
+        I18n.lang = "ru"; Lock.set(ctx, false)
+        app.mushin.data.Updater.fetch = { null } // never ask the real GitHub from tests
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ctx)
+    }
+    @org.junit.After fun off() { Lock.set(ctx, false); app.mushin.data.Updater.fetch = null }
+
+    private fun shot(name: String, content: @Composable () -> Unit) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent(content)
+        step(1200)
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    private val day = LocalDate.of(2026, 12, 17)
+    private fun at(d: LocalDate) = d.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val entries = (0..20).map { k ->
+        val d = day.minusDays(k.toLong())
+        // heavier before the change 4 days ago, a bit lighter after
+        val heavy = k > 4
+        Entry(k + 1L, at(d), "", listOf(Felt(if (heavy) "Грусть" else "Спокойствие", if (heavy) 70 else 40), Felt("Тревога", if (heavy) 80 - k else 45 + k)))
+    }
+    private val sleep = (0..20).map { k -> Sleep(day.minusDays(k.toLong()).toString(), 3, if (k > 4) 5 else 7) }
+    private val log = listOf(MedEvent(day.minusDays(4).toString(), "Бупропион"), MedEvent(day.minusDays(5).toString(), "Дулоксетин"))
+    private val fx = listOf(SideFx(day.minusDays(3).toString(), "Дрожь"), SideFx(day.minusDays(2).toString(), "Дрожь"), SideFx(day.toString(), "Тошнота"))
+
+    @Test fun timelineShot() = shot("24-med-timeline") {
+        MedTimelineScreen(entries, sleep, log, fx, {}, {}, {}, today = day)
+    }
+
+    @Test fun timelineEmpty() = shot("24b-med-timeline-empty") {
+        MedTimelineScreen(emptyList(), emptyList(), emptyList(), emptyList(), {}, {}, {}, today = day)
+    }
+
+    @Test fun lockShot() = shot("25-lock") { LockScreen({}, {}, auto = false) }
+
+    @Test fun hereShot() = shot("26-sos-here") { app.mushin.ui.Screen { HereSteps({}, {}, now = LocalDateTime.of(2026, 12, 17, 11, 42)) } }
+
+    @Test fun worriesShot() = shot("27-worry-time") { WorriesScreen(emptyList(), {}, {}, {}, remindOn = true, remindAt = 19 * 60) }
+
+    @Test fun lockCoversAppButNotSos() {
+        runBlocking { ProfileStore(ctx).save(Profile(onboarded = true, name = "J")) }
+        Lock.set(ctx, true); Lock.locked = true
+        rule.mainClock.autoAdvance = false
+        rule.setContent { MushinApp() }
+        step(9000)
+        assertTrue("lock not shown", has("Дневник закрыт. Открой отпечатком, лицом или PIN телефона."))
+        // «Мне плохо» works without unlocking
+        tapText("Мне плохо"); step(800)
+        assertTrue(has("Подышать со мной"))
+        assertTrue(!has("Дневник закрыт. Открой отпечатком, лицом или PIN телефона."))
+    }
+
+    @Test fun lockComesBackAfterBeingAway() {
+        Lock.set(ctx, true)
+        assertTrue(!Lock.locked)
+        Lock.onStop(1_000); Lock.onStart(1_000 + Lock.AWAY_MS - 1)
+        assertTrue("locked too early", !Lock.locked)
+        Lock.onStop(5_000); Lock.onStart(5_000 + Lock.AWAY_MS)
+        assertTrue(Lock.locked)
+        Lock.set(ctx, false)
+        assertTrue(!Lock.shut)
+    }
+
+    @Test fun sideEffectOneTapAndTimeline() {
+        runBlocking {
+            ProfileStore(ctx).save(Profile(onboarded = true, name = "J"))
+            ExtrasStore(ctx).update { Extras() }
+        }
+        rule.mainClock.autoAdvance = false
+        rule.setContent { MushinApp() }
+        step(9000)
+        tapText("Я"); step(800)
+        tapText("Тошнота"); step(800)
+        var ex = Extras()
+        repeat(20) { if (ex.sideFx.isEmpty()) { Thread.sleep(50); step(100); ex = runBlocking { ExtrasStore(ctx).get() } } }
+        assertEquals(listOf(SideFx(LocalDate.now().toString(), "Тошнота")), ex.sideFx)
+        tapText("Тошнота"); step(800)
+        repeat(20) { if (ex.sideFx.isNotEmpty()) { Thread.sleep(50); step(100); ex = runBlocking { ExtrasStore(ctx).get() } } }
+        assertTrue("second tap should take it back", ex.sideFx.isEmpty())
+        tapText("Лекарства и самочувствие"); step(800)
+        assertTrue(has("Как менялось"))
+    }
+
+    @Test fun groundingStepsReachFiveFourThree() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { app.mushin.ui.screens.SosScreen("", {}, {}, {}) }
+        step()
+        tapText("Всё как в тумане или накрывает прошлым"); step()
+        assertTrue(has("Упрись ступнями в пол").not())
+        repeat(4) { tapText("Готово, дальше"); step() }
+        tapText("Дальше: 5-4-3-2-1"); step()
+        assertTrue(has("Найди 5 вещей, которые видишь"))
+    }
+
+    @Test fun worryReminderIsPlanned() {
+        app.mushin.data.Notify.worry(ctx, true, 19 * 60)
+        val infos = androidx.work.WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("worry").get()
+        assertEquals(1, infos.size)
+        assertEquals(androidx.work.WorkInfo.State.ENQUEUED, infos[0].state)
+        app.mushin.data.Notify.worry(ctx, false, 19 * 60)
+        assertTrue(androidx.work.WorkManager.getInstance(ctx).getWorkInfosForUniqueWork("worry").get().all { it.state == androidx.work.WorkInfo.State.CANCELLED })
+    }
+
+    @Test fun tapsGiveLightHaptics() {
+        Haptics.on = true
+        val before = Haptics.count
+        rule.mainClock.autoAdvance = false
+        rule.setContent { app.mushin.ui.screens.SosScreen("", {}, {}, {}) }
+        step()
+        tapText("Подышать со мной"); step()
+        assertTrue(Haptics.count > before)
+        Haptics.on = false
+        val off = Haptics.count
+        step(5000)
+        assertEquals("no haptics when switched off", off, Haptics.count)
+        Haptics.on = true
+    }
+
+    @Test fun lockIsOffAndOfferedOnceAfterFirstEntry() {
+        ctx.getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        Lock.init(ctx)
+        assertTrue("lock must be off by default", !Lock.enabled)
+        Lock.availableForTest = true
+        try {
+            runBlocking {
+                MushinDb.get(ctx).entries().clearEntries()
+                ProfileStore(ctx).save(Profile(onboarded = true, name = "J"))
+            }
+            rule.mainClock.autoAdvance = false
+            rule.setContent { MushinApp() }
+            step(9000)
+            assertTrue(!has("Закрыть дневник?"))
+            tapText("Написать"); step(800)
+            rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Обычный день, немного устал"); step(800)
+            tapText("Сохранить запись"); step(800)
+            repeat(40) { if (!has("Закрыть дневник?")) { Thread.sleep(50); step(200) } }
+            assertTrue("offer not shown", has("Закрыть дневник?"))
+            tapText("Не сейчас"); step(800)
+            assertTrue(!has("Закрыть дневник?"))
+            assertTrue(!Lock.enabled)
+            assertTrue(Lock.offered(ctx))
+        } finally { Lock.availableForTest = null }
+    }
+
+    @Test fun diagnosisSearchPicksSeveral() {
+        var saved: Profile? = null
+        rule.mainClock.autoAdvance = false
+        rule.setContent { app.mushin.ui.screens.OnboardingScreen({ saved = it }, initialStep = 3) }
+        step(800)
+        val field = rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction())[0]
+        field.performTextInput("птср"); step(600)
+        tapText("Посттравматическое стрессовое расстройство"); step(400)
+        field.performTextClearance(); field.performTextInput("а41.1"); step(600)
+        assertTrue(has("Генерализованное тревожное расстройство"))
+        tapText("Генерализованное тревожное расстройство"); step(400)
+        field.performTextClearance(); field.performTextInput("дистимя"); step(600)
+        rule.onRoot().captureRoboImage("build/shots/29-dx-search.png")
+        assertTrue(rule.onAllNodesWithText("6B40 · Посттравматическое", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // finish the questionnaire: both picks are saved as ids
+        repeat(12) { if (saved == null) { if (has("Как ты сейчас?")) tapText("Как ты сейчас?") else tapText("Дальше"); step(600) } }
+        assertEquals(setOf("11:6B40", "11:6B00"), saved?.diagnoses)
+    }
+
+}

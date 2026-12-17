@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/s_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:contentDescription="Mushin">
+    <FrameLayout android:id="@+id/s_spin" android:layout_width="match_parent" android:layout_height="match_parent">
+        <ProgressBar android:id="@+id/s_0" android:layout_width="118dp" android:layout_height="118dp"
+            android:layout_gravity="center" android:indeterminate="true" android:indeterminateOnly="true"
+            android:indeterminateDrawable="@drawable/slime_spin_0" android:indeterminateDuration="9000"
+            android:indeterminateBehavior="repeat" android:indeterminateTint="#FF48484A" android:importantForAccessibility="no"/>
+        <ProgressBar android:id="@+id/s_1" android:layout_width="96dp" android:layout_height="96dp"
+            android:layout_gravity="center" android:indeterminate="true" android:indeterminateOnly="true"
+            android:indeterminateDrawable="@drawable/slime_spin_1" android:indeterminateDuration="6500"
+            android:indeterminateBehavior="repeat" android:indeterminateTint="#FF3A3A3C" android:importantForAccessibility="no"/>
+        <ProgressBar android:id="@+id/s_2" android:layout_width="84dp" android:layout_height="84dp"
+            android:layout_gravity="center" android:indeterminate="true" android:indeterminateOnly="true"
+            android:indeterminateDrawable="@drawable/slime_spin_2" android:indeterminateDuration="11000"
+            android:indeterminateBehavior="repeat" android:indeterminateTint="#FF5A5A5E" android:importantForAccessibility="no"/>
+        <ProgressBar android:id="@+id/s_3" android:layout_width="72dp" android:layout_height="72dp"
+            android:layout_gravity="center" android:indeterminate="true" android:indeterminateOnly="true"
+            android:indeterminateDrawable="@drawable/slime_spin_3" android:indeterminateDuration="7800"
+            android:indeterminateBehavior="repeat" android:indeterminateTint="#FF2C2C2E" android:importantForAccessibility="no"/>
+    </FrameLayout>
+    <ImageView android:id="@+id/s_still" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:padding="18dp" android:scaleType="fitCenter" android:visibility="gone" android:importantForAccessibility="no"/>
+</FrameLayout>

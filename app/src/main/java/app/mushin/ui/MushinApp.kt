@@ -1,0 +1,528 @@
+package app.mushin.ui
+
+import app.mushin.Launch
+import app.mushin.Lock
+import app.mushin.MushinWidget
+import app.mushin.data.*
+import app.mushin.ui.screens.CareSheet
+import app.mushin.ui.screens.LockOffer
+import app.mushin.ui.screens.UpdateSheet
+import android.app.Application
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import app.mushin.ui.screens.TremorWatch
+import app.mushin.ui.screens.TremorSheet
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.mushin.data.Detector
+import app.mushin.data.Entry
+import app.mushin.data.LearnStore
+import app.mushin.data.Learned
+import app.mushin.data.Felt
+import app.mushin.data.MushinDb
+import app.mushin.data.Profile
+import app.mushin.data.ProfileStore
+import app.mushin.data.Sleep
+import app.mushin.ui.components.Tab
+import app.mushin.ui.screens.CheckinScreen
+import app.mushin.ui.screens.Draft
+import app.mushin.ui.screens.NowScreen
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Where the app is. Tabs are roots; the rest are pushed on top. */
+sealed interface Route {
+    data object Splash : Route
+    data object Onboarding : Route
+    data class Tabs(val tab: Tab) : Route
+    data object Checkin : Route
+    data object Voice : Route
+    data object Sos : Route
+    data class EntryDetail(val id: Long) : Route
+    data object Search : Route
+    data object Signals : Route
+    data object Wrapped : Route
+    data class Visit(val period: Int = 1) : Route
+    data object AddMed : Route
+    data object Backup : Route
+    data class Article(val id: String) : Route
+    data class Exercise(val id: String) : Route
+    data object Sensors : Route
+    data object About : Route
+    data object Reminders : Route
+    data object Close : Route
+    data object MedTimeline : Route
+}
+
+class AppModel(app: Application) : AndroidViewModel(app) {
+    private val db = MushinDb.get(app).entries()
+    private val profiles = ProfileStore(app)
+
+    val profile: StateFlow<Profile?> = profiles.profile.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val entries: StateFlow<List<Entry>> = db.all().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val today: StateFlow<Entry?> = entries.map { list ->
+        val d = LocalDate.now()
+        list.firstOrNull { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() == d }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val sleep: StateFlow<Sleep?> = db.sleep(LocalDate.now().toString()).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val sleepList: StateFlow<List<Sleep>> = db.sleepSince(LocalDate.now().minusDays(190).toString()).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val meds: StateFlow<List<Med>> = db.meds().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val taken: StateFlow<Set<Long>> = db.taken(LocalDate.now().toString()).map { l -> l.map { it.med }.toSet() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    fun take(id: Long) = viewModelScope.launch {
+        val d = LocalDate.now().toString()
+        if (id in taken.value) db.untake(d, id) else db.take(Taken(d, id))
+    }
+    val takenAll: StateFlow<List<Taken>> = db.takenSince(LocalDate.now().minusDays(100).toString()).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val extrasStore = ExtrasStore(app)
+    val extras: StateFlow<Extras> = extrasStore.flow.stateIn(viewModelScope, SharingStarted.Eagerly, Extras())
+    fun setReminders(r: Reminders) = viewModelScope.launch {
+        extrasStore.update { it.copy(reminders = r) }
+        Notify.schedule(getApplication(), r)
+    }
+    init {
+        Notify.channels(app)
+        viewModelScope.launch { Notify.schedule(app, extrasStore.get().reminders) }
+    }
+    fun remindLabel(r: Reminders): String {
+        val names = listOf("утро", "вечер", "днём").filterIndexed { i, _ -> r.on[i] }
+        return if (names.isEmpty()) "Выкл" else names.joinToString(" и ").replaceFirstChar { it.uppercase() }
+    }
+    fun saveQuote(i: Int) = viewModelScope.launch { extrasStore.update { it.copy(savedQuotes = if (i in it.savedQuotes) it.savedQuotes - i else it.savedQuotes + i) } }
+    /** Month stories: computes the month and keeps its drop of the month in the collection. */
+    fun story(): MonthStory {
+        val ex = extras.value
+        val month = Wrapped.monthFor(LocalDate.now(), entries.value)
+        val s = Wrapped.story(month, entries.value, sleepList.value, ex.drops)
+        if (s.count > 0 && ex.drops.none { it == s.drop }) viewModelScope.launch {
+            extrasStore.update { e -> e.copy(drops = (e.drops.filter { it.month != s.drop.month } + s.drop).sortedBy { it.month }) }
+        }
+        return s
+    }
+    fun setWorries(w: List<Worry>) = viewModelScope.launch { extrasStore.update { it.copy(worries = w) } }
+    fun readProgress(id: String, p: Int) = viewModelScope.launch { extrasStore.update { if ((it.read[id] ?: 0) >= p) it else it.copy(read = it.read + (id to p)) } }
+    fun tremorAsked() = viewModelScope.launch { extrasStore.update { it.copy(tremor = it.tremor.copy(lastAsk = System.currentTimeMillis())) } }
+    fun tremorAnswer(a: String) = viewModelScope.launch {
+        extrasStore.update { e -> when (a) {
+            "quiet" -> e.copy(tremor = e.tremor.copy(quietDay = LocalDate.now().toString()))
+            "coffee" -> e.copy(tremor = e.tremor.copy(coffeeHours = e.tremor.coffeeHours + java.time.LocalTime.now().hour))
+            else -> e
+        } }
+    }
+    fun setTremorPrefs(p: TremorPrefs) = viewModelScope.launch { extrasStore.update { it.copy(tremor = p) } }
+    fun dismissSignal(k: String) = viewModelScope.launch { extrasStore.update { it.copy(dismissed = it.dismissed + k) } }
+    fun call(number: String) {
+        val ctx = getApplication<Application>()
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + number)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    fun setQuestions(q: List<Question>) = viewModelScope.launch { extrasStore.update { it.copy(questions = q) } }
+    fun visit(period: Int) = VisitPrep.build(entries.value, sleepList.value, meds.value, takenAll.value, listOf(14L, 31L, 92L, 100000L)[period])
+
+    fun addMed(name: String, time: String, started: LocalDate? = null) = viewModelScope.launch {
+        db.putMed(Med(name = name, time = time))
+        if (started != null) extrasStore.update { it.copy(medLog = it.medLog + MedEvent(started.toString(), name.trim())) }
+    }
+    /** One tap on a side effect: on for today, tap again to take it back. */
+    fun toggleFx(name: String, day: LocalDate = LocalDate.now()) = viewModelScope.launch {
+        extrasStore.update { e ->
+            val f = SideFx(day.toString(), name)
+            e.copy(sideFx = if (f in e.sideFx) e.sideFx - f else e.sideFx + f)
+        }
+    }
+    fun setWorryTime(on: Boolean, minute: Int) = viewModelScope.launch {
+        extrasStore.update { it.copy(worryOn = on, worryTime = minute) }
+        Notify.worry(getApplication(), on, minute)
+    }
+
+    fun addNote(id: Long, text: String) = viewModelScope.launch {
+        val e = db.get(id) ?: return@launch
+        db.put(e.copy(notes = e.notes + Note(System.currentTimeMillis(), text)))
+    }
+
+    val stack = mutableStateListOf<Route>(Route.Splash)
+    val route: Route get() = stack.last()
+    fun go(r: Route) { stack.add(r) }
+    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
+    fun root(r: Route) { stack.clear(); stack.add(r) }
+
+    var draft by mutableStateOf(Draft())
+    /** Show the care sheet on «Сейчас» after an entry with words about not wanting to live. */
+    var care by mutableStateOf(false)
+    /** After the first saved entry, offer the lock once (it stays off unless the person says yes). */
+    var offerLock by mutableStateOf(false)
+    /** A newer release on GitHub, shown as a sheet over the tabs. */
+    var update by mutableStateOf<Updater.Release?>(null)
+    /** Runs in the caller's coroutine (the screen's), so it ends with the screen. */
+    /** [ctx] comes from the screen, so the check always uses the running app's own preferences. */
+    suspend fun checkUpdate(ctx: android.content.Context, force: Boolean) {
+        val r = Updater.check(ctx, app.mushin.BuildConfig.VERSION_NAME, force)
+        val skipped = ctx.getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE).getString("updateSkip", "")
+        if (r != null && (force || r.version != skipped)) update = r
+        else if (force && r == null) android.widget.Toast.makeText(ctx, I18n.tr("Это последняя версия"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+    fun skipUpdate() {
+        update?.let { getApplication<Application>().getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE).edit().putString("updateSkip", it.version).apply() }
+        update = null
+    }
+    fun runUpdate(progress: (Float) -> Unit, failed: () -> Unit) = viewModelScope.launch {
+        val ctx = getApplication<Application>()
+        val r = update ?: return@launch
+        if (!Updater.canInstall(ctx)) { Updater.askInstallPermission(ctx); failed(); return@launch }
+        val f = Updater.download(ctx, r) { p -> viewModelScope.launch { progress(p) } }
+        if (f == null) failed() else Updater.install(ctx, f)
+    }
+
+    fun setSleep(mark: Int?, hours: Int) = viewModelScope.launch {
+        db.putSleep(Sleep(LocalDate.now().toString(), mark ?: 0, hours))
+    }
+
+    private val learning = LearnStore(app)
+    private var learned = Learned()
+    val learnedNow: Learned get() = learned
+    /** Seconds of voice behind the draft being edited, if it came from the voice screen. */
+    private var draftVoice = 0
+    private var draftTone: Sound? = null
+
+    fun voiceToText(t: String) { draftVoice = 0; text(t); stack.removeAt(stack.lastIndex); go(Route.Checkin) }
+    fun editVoice(r: app.mushin.ui.screens.VoiceResult) {
+        draftVoice = r.seconds; draftTone = r.tone
+        r.sleep?.let { (h, mark) -> setSleep(mark, h) }
+        draft = Draft(text = r.text, suggested = r.suggested, order = r.suggested.map { it.name })
+        stack.removeAt(stack.lastIndex); go(Route.Checkin)
+    }
+    fun saveVoice(r: app.mushin.ui.screens.VoiceResult) {
+        draftVoice = r.seconds; draftTone = r.tone
+        r.sleep?.let { (h, mark) -> setSleep(mark, h) }
+        draft = Draft(text = r.text, suggested = r.suggested, order = r.suggested.map { it.name })
+        saveDraft()
+    }
+    init { viewModelScope.launch { learning.learned.collect { learned = it } } }
+    // keep the home-screen widget in step with the diary (new entry, edit, delete, restore)
+    init { viewModelScope.launch { db.all().collect { MushinWidget.refresh(getApplication()) } } }
+
+    fun text(t: String) {
+        val sug = Detector.suggest(t, learned)
+        val order = draft.order + sug.map { it.name }.filter { it !in draft.order }
+        draft = draft.copy(text = t, suggested = sug, order = order)
+    }
+
+    fun toggle(name: String) {
+        val d = draft
+        val on = d.felt.any { it.name == name }
+        draft = if (on) d.copy(removed = d.removed + name, manual = d.manual - name, focus = if (d.focus == name) null else d.focus)
+        else d.copy(removed = d.removed - name, manual = d.manual + (name to (d.suggested.find { it.name == name }?.intensity ?: 50)), focus = name, order = d.order - name + name)
+    }
+
+    fun intensity(v: Int) {
+        val f = draft.focus ?: return
+        draft = draft.copy(manual = draft.manual + (f to v))
+    }
+
+    /** Entry being corrected ("Поправить капли"), if any. */
+    private var editing: Entry? = null
+
+    fun editEntry(e: Entry) {
+        editing = e
+        draft = Draft(text = e.text, suggested = Detector.suggest(e.text, learned), manual = e.felt.associate { it.name to it.intensity },
+            removed = Detector.suggest(e.text, learned).map { it.name }.filter { n -> e.felt.none { it.name == n } }.toSet(),
+            order = e.felt.map { it.name })
+        go(Route.Checkin)
+    }
+
+    fun saveDraft() = viewModelScope.launch {
+        val d = draft
+        val old = editing; editing = null
+        if (d.text.isNotBlank() || d.felt.isNotEmpty()) {
+            db.put(old?.copy(text = d.text.trim(), felt = d.felt) ?: Entry(at = System.currentTimeMillis(), text = d.text.trim(), felt = d.felt, voice = draftVoice > 0, voiceSeconds = draftVoice))
+            draftTone?.let { t -> extrasStore.update { it.copy(voice = it.voice.add(t)) } }
+            draftVoice = 0; draftTone = null
+            learning.save(Detector.learn(d.text, d.suggested, d.felt, learned))
+            if (old == null) fillSleep(d.text)
+            app.mushin.ui.components.Haptics.done()
+            if (old == null && !care && !Lock.enabled && !Lock.offered(getApplication()) && Lock.available(getApplication())) offerLock = true
+            if (Signals.isRisk(d.text + " " + d.felt.joinToString(" ") { it.name })) care = true
+            // a heavy entry: ask again in two hours, if the user wants that
+            val heavy = d.felt.any { it.name in setOf("Тревога", "Страх", "Грусть", "Пустота", "Одиночество", "Злость", "Напряжение") && it.intensity >= 70 }
+            if (heavy && old == null && extras.value.reminders.rules[1]) Notify.askAgain(getApplication())
+        }
+        draft = Draft()
+        if (old != null) back() else root(Route.Tabs(Tab.Now))
+    }
+
+    /** «Спал часов пять, не выспался» in a new entry fills today's «Как спалось?» if it isn't answered yet. */
+    private suspend fun fillSleep(text: String) {
+        val now = sleep.value
+        if (now != null && now.mark > 0) return
+        val p = SleepHeard.parse(text)
+        val mark = p?.second ?: SleepHeard.mark(text)
+        when {
+            p != null -> db.putSleep(Sleep(LocalDate.now().toString(), mark ?: now?.mark ?: 0, p.first))
+            mark != null && now != null -> db.putSleep(now.copy(mark = mark))
+        }
+    }
+
+    fun saveProfile(p: Profile) = viewModelScope.launch { profiles.save(p) }
+
+    /** Share a plain-text summary for the doctor (period: 0 = 2 weeks, 1 = month, 2 = 3 months, 3 = everything). */
+    fun export(period: Int) {
+        val ctx = getApplication<Application>()
+        val days = listOf(14L, 31L, 92L, 100000L)[period]
+        val text = Report.text(profile.value ?: Profile(), entries.value, sleepList.value, meds.value, days, extras.value)
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(android.content.Intent.EXTRA_SUBJECT, I18n.tr("Mushin: сводка")).putExtra(android.content.Intent.EXTRA_TEXT, text)
+        ctx.startActivity(android.content.Intent.createChooser(send, I18n.tr("Сводка")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+/** Asked once per app start, so the dialog doesn't come back on every tab switch. */
+private object NotifAsk { var done = false }
+
+@Composable
+fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory(LocalContext.current.applicationContext as Application))) {
+    val profile by m.profile.collectAsState()
+    val today by m.today.collectAsState()
+    val sleep by m.sleep.collectAsState()
+    val entries by m.entries.collectAsState()
+    val sleepList by m.sleepList.collectAsState()
+    val meds by m.meds.collectAsState()
+    val taken by m.taken.collectAsState()
+    val ctx0 = LocalContext.current
+    // take the saved language once, when the profile first loads; later the switch in «Я» sets it directly
+    androidx.compose.runtime.LaunchedEffect(profile != null) { profile?.lang?.let { if (it != I18n.lang) I18n.set(ctx0, it) } }
+    BackHandler(m.stack.size > 1) { m.back() }
+    val view0 = androidx.compose.ui.platform.LocalView.current
+    val uiScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.runtime.DisposableEffect(view0) { app.mushin.ui.components.Haptics.view = view0; onDispose { if (app.mushin.ui.components.Haptics.view === view0) app.mushin.ui.components.Haptics.view = null } }
+    // a widget button: «Мне плохо» opens at once, even over the splash; write/voice wait until the app is past it
+    val pending = Launch.pending
+    androidx.compose.runtime.LaunchedEffect(pending, m.route) {
+        val p = pending ?: return@LaunchedEffect
+        val r = m.route
+        when {
+            p == "sos" -> { Launch.pending = null; if (r != Route.Sos) m.go(Route.Sos) }
+            r == Route.Splash || r == Route.Onboarding -> Unit
+            else -> {
+                Launch.pending = null
+                if (r !is Route.Tabs) m.root(Route.Tabs(Tab.Now))
+                m.go(when (p) { "voice" -> Route.Voice; "worries" -> Route.Exercise("worries"); "timeline" -> Route.MedTimeline; else -> Route.Checkin })
+            }
+        }
+    }
+
+    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+    AnimatedContent(m.route, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { r ->
+        when (r) {
+            Route.Splash -> SplashGate(profile) { onboarded -> if (m.route == Route.Splash) m.root(if (onboarded) Route.Tabs(Tab.Now) else Route.Onboarding) }
+            Route.Onboarding -> OnboardingRoute(m)
+            is Route.Tabs -> {
+                // reminders are on by default: ask for the notification permission once, on the first open of the tabs
+                val ctxN = LocalContext.current
+                val askN = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && !NotifAsk.done && m.extras.value.reminders.on.any { it } &&
+                        androidx.core.content.ContextCompat.checkSelfPermission(ctxN, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) { NotifAsk.done = true; askN.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                }
+                when (r.tab) {
+                Tab.Now -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    NowScreen(
+                        today, sleep, { mark, h -> m.setSleep(mark, h) },
+                        onWrite = { m.go(Route.Checkin) }, onVoice = { m.go(Route.Voice) }, onSos = { m.go(Route.Sos) },
+                        onTab = { m.root(Route.Tabs(it)) },
+                        praise = if (m.care) null else remember(entries) { Praise.milestone(entries) },
+                        onSleepTip = if (m.care || today == null || !remember(today, sleepList) { SleepHeard.needTip(today!!.text, sleepList) }) null
+                            else { { m.go(Route.Article("sleep")) } },
+                    )
+                    if (m.offerLock && !m.care) LockOffer(
+                        onYes = {
+                            m.offerLock = false; Lock.markOffered(ctx0)
+                            (ctx0 as? androidx.fragment.app.FragmentActivity)?.let { a -> Lock.prompt(a) { Lock.set(ctx0, true) } }
+                        },
+                        onNo = { m.offerLock = false; Lock.markOffered(ctx0) },
+                    )
+                    if (m.care) CareSheet(
+                        profile?.closeName ?: "",
+                        onSos = { m.care = false; m.go(Route.Sos) },
+                        onCall = { m.care = false; val p = profile?.closePhone.orEmpty(); if (p.isBlank()) m.go(Route.Close) else m.call(p) },
+                        onDismiss = { m.care = false },
+                    )
+                }
+                Tab.Diary -> app.mushin.ui.screens.DiaryScreen(
+                    entries, sleepList, onSearch = { m.go(Route.Search) }, onSignals = { m.go(Route.Signals) },
+                    onEntry = { m.go(Route.EntryDetail(it)) }, onWrapped = { m.go(Route.Wrapped) }, onTab = { m.root(Route.Tabs(it)) },
+                )
+                Tab.Me -> {
+                val exMe by m.extras.collectAsState()
+                var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
+                app.mushin.ui.screens.MeScreen(
+                    profile ?: Profile(), entries.size, Patterns.find(entries, sleepList), meds, taken,
+                    onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) },
+                    onSetting = { st ->
+                        when (st) {
+                            app.mushin.ui.screens.Setting.Tremor -> m.go(Route.Sensors)
+                            app.mushin.ui.screens.Setting.Close -> m.go(Route.Close)
+                            app.mushin.ui.screens.Setting.Profile -> m.go(Route.Onboarding)
+                            app.mushin.ui.screens.Setting.Reminders -> m.go(Route.Reminders)
+                            app.mushin.ui.screens.Setting.Word, app.mushin.ui.screens.Setting.About -> m.go(Route.About)
+                            app.mushin.ui.screens.Setting.Lang -> profile?.let { p -> val l = if (I18n.lang == "en") "ru" else "en"; I18n.set(m.getApplication(), l); m.saveProfile(p.copy(lang = l)); MushinWidget.refresh(m.getApplication()) }
+                            app.mushin.ui.screens.Setting.Privacy -> m.export(3)
+                            app.mushin.ui.screens.Setting.Backup -> m.go(Route.Backup)
+                            app.mushin.ui.screens.Setting.Worry -> m.go(Route.Exercise("worries"))
+                            app.mushin.ui.screens.Setting.Update -> uiScope.launch { m.checkUpdate(ctx0, true) }
+                            app.mushin.ui.screens.Setting.Haptics -> { app.mushin.ui.components.Haptics.set(ctx0, !app.mushin.ui.components.Haptics.on); hapticsOn = app.mushin.ui.components.Haptics.on }
+                            app.mushin.ui.screens.Setting.Lock -> {
+                                val act = ctx0 as? androidx.fragment.app.FragmentActivity
+                                when {
+                                    Lock.enabled -> Lock.set(ctx0, false)
+                                    !Lock.available(ctx0) -> android.widget.Toast.makeText(ctx0, I18n.tr("Сначала задай PIN, отпечаток или лицо в настройках телефона"), android.widget.Toast.LENGTH_LONG).show()
+                                    act != null -> Lock.prompt(act) { Lock.set(ctx0, true) }
+                                }
+                            }
+                        }
+                    },
+                    onTab = { m.root(Route.Tabs(it)) }, remindLabel = m.remindLabel(exMe.reminders),
+                    todayFx = exMe.sideFx.filter { it.day == java.time.LocalDate.now().toString() }.map { it.name }.toSet(), onFx = { m.toggleFx(it) },
+                    onTimeline = { m.go(Route.MedTimeline) }, lockOn = Lock.enabled, hapticsOn = hapticsOn,
+                    worryLabel = if (exMe.worryOn) Tone.fmt(exMe.worryTime) else "Выкл",
+                )
+                }
+                Tab.Read -> {
+                    val ex by m.extras.collectAsState()
+                    app.mushin.ui.screens.ReaderScreen(
+                        entries, ex.savedQuotes, ex.read, onSave = { m.saveQuote(it) }, onArticle = { m.go(Route.Article(it)) },
+                        onExercise = { if (it == "breath") m.go(Route.Sos) else m.go(Route.Exercise(it)) }, onTab = { m.root(Route.Tabs(it)) },
+                    )
+                }
+            }
+            }
+            Route.Reminders -> {
+                val ex by m.extras.collectAsState()
+                val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+                androidx.compose.runtime.LaunchedEffect(Unit) { if (android.os.Build.VERSION.SDK_INT >= 33) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                app.mushin.ui.screens.RemindersScreen(ex.reminders, onBack = { m.back() }) { m.setReminders(it) }
+            }
+            is Route.Visit -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.VisitScreen(
+                    m.visit(r.period), ex.questions, onBack = { m.back() }, onQuestions = { m.setQuestions(it) },
+                    onWrite = { m.go(Route.Checkin) }, onSpeak = { m.go(Route.Voice) },
+                )
+            }
+            is Route.Article -> {
+                val a = Library.articles.first { it.id == r.id }
+                app.mushin.ui.screens.ArticleScreen(a, onBack = { m.back() }, onProgress = { m.readProgress(a.id, it) }, onTry = { m.go(Route.Checkin) })
+            }
+            is Route.Exercise -> {
+                val ex by m.extras.collectAsState()
+                val askW = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+                if (r.id == "worries") app.mushin.ui.screens.WorriesScreen(ex.worries, onChange = { m.setWorries(it) }, onBack = { m.back() }, onRemind = { m.go(Route.Reminders) },
+                    remindOn = ex.worryOn, remindAt = ex.worryTime, onRemindAt = { on, t ->
+                        m.setWorryTime(on, t)
+                        if (on && android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(ctx0, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                            askW.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    })
+                else app.mushin.ui.screens.StepsScreen(Library.exercises.first { it.id == r.id }, onBack = { m.back() }, onWrite = { m.go(Route.Checkin) })
+            }
+            Route.Sos -> app.mushin.ui.screens.SosScreen(
+                profile?.closeName ?: "", onClose = { m.back() },
+                onCallClose = { val p = profile?.closePhone.orEmpty(); if (p.isBlank()) m.go(Route.Close) else m.call(p) }, onCall112 = { m.call("112") },
+            )
+            Route.Sensors -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.SensorsScreen(profile?.tremor ?: true, ex.tremor, onBack = { m.back() },
+                    onToggle = { on -> profile?.let { m.saveProfile(it.copy(tremor = on)) } }, onPrefs = { m.setTremorPrefs(it) })
+            }
+            Route.Signals -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.SignalsScreen(
+                    Signals.report(entries, ex.dismissed), onBack = { m.back() }, onDismiss = { m.dismissSignal(it) }, onSos = { m.go(Route.Sos) },
+                    onRead = { m.go(Route.Article("tired")) }, onDoctor = { m.export(0) },
+                )
+            }
+            Route.Voice -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.VoiceScreen(
+                    profile?.lang ?: "ru", m.learnedNow, ex.voice, sleepKnown = (sleep?.mark ?: 0) > 0,
+                    onClose = { m.back() }, onToText = { m.voiceToText(it) }, onSave = { m.saveVoice(it) }, onEdit = { m.editVoice(it) },
+                )
+            }
+            Route.About -> app.mushin.ui.screens.AboutScreen(onBack = { m.back() })
+            Route.Close -> app.mushin.ui.screens.CloseScreen(profile?.closeName.orEmpty(), profile?.closePhone.orEmpty(), onBack = { m.back() }) { n, ph ->
+                profile?.let { m.saveProfile(it.copy(closeName = n, closePhone = ph)) }; m.back()
+            }
+            Route.Backup -> app.mushin.ui.screens.BackupScreen(onBack = { m.back() })
+            Route.AddMed -> app.mushin.ui.screens.AddMedScreen(onBack = { m.back() }) { n, t, d -> m.addMed(n, t, d); m.back() }
+            Route.MedTimeline -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.MedTimelineScreen(entries, sleepList, ex.medLog, ex.sideFx, onFx = { m.toggleFx(it) }, onBack = { m.back() }, onDoctor = { m.export(1) })
+            }
+            Route.Search -> app.mushin.ui.screens.SearchScreen(entries, onBack = { m.back() }, onEntry = { m.go(Route.EntryDetail(it)) })
+            is Route.EntryDetail -> {
+                val e = entries.find { it.id == r.id }
+                if (e == null) ComingSoon(Tab.Diary) { m.root(Route.Tabs(it)) }
+                else app.mushin.ui.screens.EntryScreen(
+                    e, sleepList.find { it.day == Insights.day(e).toString() },
+                    onBack = { m.back() }, onAddNote = { m.addNote(e.id, it) },
+                    onEditDrops = { m.editEntry(e) }, onDoctor = { m.go(Route.Visit()) },
+                )
+            }
+            Route.Checkin -> Box(Modifier.fillMaxSize()) {
+                val ex by m.extras.collectAsState()
+                var sheet by remember { mutableStateOf(false) }
+                CheckinScreen(
+                    m.draft, if (m.draft.suggested.isEmpty()) "Опиши словами, и капли подберутся сами. Или выбери ниже." else null,
+                    onText = m::text,
+                    onToggle = m::toggle, onFocus = { n -> val d = m.draft; m.draft = d.copy(focus = n, manual = if (n in d.manual) d.manual else d.manual + (n to (d.felt.find { it.name == n }?.intensity ?: 50))) },
+                    onIntensity = m::intensity, onClose = { m.back() }, onVoice = { m.go(Route.Voice) }, onSave = { m.saveDraft() },
+                )
+                TremorWatch(profile?.tremor == true, ex.tremor) { sheet = true; m.tremorAsked() }
+                if (sheet) TremorSheet(
+                    onBreath = { sheet = false; m.go(Route.Sos) },
+                    onMark = { sheet = false; if (m.draft.felt.none { it.name == "Тревога" }) m.toggle("Тревога") },
+                    onAnswer = { m.tremorAnswer(it) }, onDismiss = { sheet = false },
+                )
+            }
+            Route.Wrapped -> {
+                val s = androidx.compose.runtime.remember { m.story() }
+                app.mushin.ui.screens.WrappedScreen(s, onClose = { m.back() }, onDoctor = { m.export(1) })
+            }
+            else -> ComingSoon(Tab.Now) { m.root(Route.Tabs(it)) }
+        }
+    }
+    // once per start, quietly: is there a newer Mushin on GitHub?
+    val onTabs = m.route is Route.Tabs
+    androidx.compose.runtime.LaunchedEffect(onTabs) { if (onTabs) m.checkUpdate(ctx0.applicationContext, false) }
+    val upd = m.update
+    if (upd != null && m.route is Route.Tabs && !Lock.shut && !m.care && !m.offerLock)
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            UpdateSheet(upd.version, upd.notes, onUpdate = { p, f -> m.runUpdate(p, f) }, onLater = { m.skipUpdate() })
+        }
+    // the lock covers everything but the splash and «Мне плохо»
+    if (Lock.shut && m.route != Route.Splash && m.route != Route.Sos) {
+        val act = ctx0 as? androidx.fragment.app.FragmentActivity
+        app.mushin.ui.screens.LockScreen(onOpen = { if (act != null) Lock.prompt(act) { Lock.locked = false } }, onSos = { m.go(Route.Sos) }, auto = act != null)
+    }
+    }
+}

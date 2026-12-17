@@ -1,0 +1,212 @@
+package app.mushin.ui.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import app.mushin.data.Detector
+import app.mushin.data.Emotions
+import app.mushin.data.Felt
+import app.mushin.data.Learned
+import app.mushin.data.Listener
+import app.mushin.data.SleepHeard
+import app.mushin.data.Suggestion
+import app.mushin.data.Sound
+import app.mushin.data.VoiceBase
+import app.mushin.ui.Screen
+import app.mushin.ui.components.Blob
+import app.mushin.ui.components.Glass
+import app.mushin.ui.components.GlassIconButton
+import app.mushin.ui.components.Ic
+import app.mushin.ui.components.SvgIcon
+import app.mushin.ui.components.T
+import app.mushin.ui.components.goo
+import app.mushin.ui.components.loop
+import app.mushin.ui.components.tap
+import app.mushin.ui.components.ts
+import app.mushin.ui.theme.Mu
+import kotlinx.coroutines.delay
+import kotlin.math.sin
+
+/** What a finished voice entry hands back. */
+data class VoiceResult(val text: String, val seconds: Int, val suggested: List<Suggestion>, val sleep: Pair<Int, Int?>?, val tone: Sound?, val toneHint: String?)
+
+private val Greys = listOf(Color(0xFF8E8E93), Color(0xFF636366), Color(0xFFAEAEB2))
+
+/** Prototype screen 4: voice entry. Grey drops take colour as feelings are heard; continuous listening. */
+@Composable
+fun VoiceScreen(
+    lang: String, learned: Learned, base: VoiceBase, sleepKnown: Boolean,
+    onClose: () -> Unit, onToText: (String) -> Unit, onSave: (VoiceResult) -> Unit, onEdit: (VoiceResult) -> Unit,
+    preview: VoiceResult? = null,
+) {
+    val ctx = LocalContext.current
+    var mode by remember { mutableStateOf(if (preview != null) "result" else "idle") }
+    var text by remember { mutableStateOf(preview?.text ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf(preview) }
+    var sec by remember { mutableIntStateOf(0) }
+    var level by remember { mutableFloatStateOf(0f) }
+    val listener = remember { Listener(ctx, lang, { text = it }, { error = it; mode = "idle" }) }
+    DisposableEffect(Unit) { onDispose { listener.stop() } }
+    // the microphone never keeps running in the background: leaving the app finishes the recording
+    app.mushin.ui.components.OnStop { if (mode == "listening") { text = listener.stop(); mode = if (text.isBlank()) "idle" else "thinking" } }
+    fun begin() { error = null; text = ""; sec = 0; listener.start(); mode = "listening" }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) begin() else error = "Без микрофона голосом не получится. Можно написать текстом." }
+    LaunchedEffect(mode) {
+        while (mode == "listening") { delay(140); level = listener.tone.level; if ((System.currentTimeMillis() - listener.startedAt) / 1000 > sec) sec = ((System.currentTimeMillis() - listener.startedAt) / 1000).toInt() }
+        if (mode == "thinking") {
+            delay(900)
+            val t = text
+            val words = Regex("[\\p{L}]+").findAll(t).count()
+            val tone = listener.tone.result(words)
+            result = VoiceResult(t, sec, Detector.suggest(t, learned), if (sleepKnown) null else SleepHeard.parse(t), tone, tone?.let { base.hint(it) })
+            mode = "result"
+        }
+    }
+    val sug = remember(text) { Detector.suggest(text, learned) }
+    Screen {
+        if (mode == "result" && result != null) Result(result!!, onSave, onEdit)
+        else {
+            Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(when (mode) { "listening" -> "Слушаю"; "thinking" -> "Разбираю…"; else -> "Расскажи, как ты" }, ts(30f, 800, letterPx = -.5f))
+                Box(Modifier.heightIn(min = 110.dp, max = 170.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                    if (mode == "idle" && text.isEmpty()) T(error ?: "Как спалось, что было за день, что сейчас внутри. Говори как удобно.", ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
+                    else BasicText(colored(text, learned, mode == "listening"), style = ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
+                }
+            }
+            // three drops, grey until a feeling is heard; they swell with the voice
+            val t = loop(9f) * 2 * Math.PI.toFloat() * 3
+            val k by animateFloatAsState(if (mode == "listening") level else if (mode == "thinking") .1f else .2f, tween(180), label = "k")
+            val conv by animateFloatAsState(if (mode == "thinking") .3f else 1f, tween(500), label = "conv")
+            Box(Modifier.fillMaxWidth().padding(top = 330.dp).height(280.dp).goo(12.dp, 24f, -10f)) {
+                listOf(Triple(110f, 70f, Pair(-55f, -10f)), Triple(90f, 60f, Pair(50f, -25f)), Triple(70f, 55f, Pair(20f, 50f))).forEachIndexed { i, (s0, ds, d) ->
+                    val c by animateColorAsState(sug.getOrNull(i)?.let { Emotions.color(it.name) } ?: Greys[i], tween(1200), label = "c")
+                    val size by animateDpAsState((s0 + k * ds).dp, tween(180), label = "s")
+                    val w = { j: Int -> sin(t * .5f + j * 2) * 18 * k }
+                    Blob(c, size, listOf(6f, 7f, 5f)[i], Modifier.align(Alignment.Center).offset(((d.first + w(2 * i + 1)) * conv).dp, ((d.second + w(2 * i + 2)) * conv).dp), reverse = i == 1)
+                }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                T(when (mode) { "listening" -> "Нажми, когда закончишь"; "thinking" -> "Ищу чувства в словах"; else -> "Нажми и говори" }, ts(15f, 600, Mu.white(.62f)))
+                val listening = mode == "listening"
+                Box(
+                    Modifier.size(84.dp).clip(CircleShape).background(if (listening) Mu.Red else Mu.White).tap(if (listening) "Закончить" else "Начать запись") {
+                        when (mode) {
+                            "listening" -> { text = listener.stop(); mode = if (text.isBlank()) "idle" else "thinking" }
+                            "idle" -> if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin() else ask.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (listening) {
+                        val r = loop(1.4f)
+                        Box(Modifier.size(84.dp).graphicsLayer { scaleX = 1 + r * .5f; scaleY = 1 + r * .5f; alpha = 1 - r }.border(2.dp, Mu.Red, CircleShape))
+                        Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(Mu.White))
+                    } else SvgIcon(Ic.Mic, 32.dp, Mu.Black)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 62.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassIconButton(Ic.Close, "Закрыть", iconSize = 18.dp) { listener.stop(); onClose() }
+            T(if (mode == "listening") "%d:%02d".format(sec / 60, sec % 60) else app.mushin.ui.todayLabel(), ts(15f, 600, Mu.white(.62f), align = androidx.compose.ui.text.style.TextAlign.Center), Modifier.weight(1f))
+            GlassIconButton(Ic.Pen, "Перейти к тексту") { onToText(listener.stop().ifBlank { text }) }
+        }
+    }
+}
+
+private fun colored(text: String, learned: Learned, cursor: Boolean) = buildAnnotatedString {
+    val hits = Detector.hits(text, learned).map { it.first }.sortedBy { it.range.first }
+    var at = 0
+    for (h in hits) {
+        if (h.range.first < at || h.range.last >= text.length) continue
+        append(text.substring(at, h.range.first))
+        withStyle(SpanStyle(color = Emotions.color(h.emotion), fontWeight = FontWeight.Bold)) { append(text.substring(h.range.first, h.range.last + 1)) }
+        at = h.range.last + 1
+    }
+    append(text.substring(at))
+    if (cursor) withStyle(SpanStyle(color = Mu.white(.35f))) { append(" …") }
+}
+
+@Composable
+private fun Result(r: VoiceResult, onSave: (VoiceResult) -> Unit, onEdit: (VoiceResult) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 140.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        T(if (r.suggested.isEmpty()) "Чувства не услышал" else "Похоже на это", ts(30f, 800, letterPx = -.5f))
+        if (r.suggested.isNotEmpty()) Row(Modifier.fillMaxWidth().height(170.dp), horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
+            r.suggested.take(3).forEachIndexed { i, s ->
+                val rise = remember { Animatable(0f) }
+                LaunchedEffect(Unit) { delay(150L * i); rise.animateTo(1f, tween(600, easing = CubicBezierEasing(.2f, .8f, .2f, 1f))) }
+                Column(Modifier.graphicsLayer { alpha = rise.value; translationY = (1 - rise.value) * 40 * density }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Blob(Emotions.color(s.name).let { if (s.unsure) it.copy(alpha = .45f) else it }, (40 + s.intensity * .9f).dp, 5f + i)
+                    T(s.name + if (s.unsure) "?" else "", ts(15f, 700))
+                    T(Emotions.word(s.intensity), ts(13f, 600, Emotions.color(s.name)))
+                }
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Glass(RoundedCornerShape(28.dp), Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                T("ТЫ СКАЗАЛ", ts(13f, 700, Mu.white(.55f), letterPx = 1f)); T(r.text, ts(16f, 400, Mu.white(.88f), lineHeight = 1.5f), raw = true)
+            }
+        }
+        r.sleep?.let { (h, mark) -> Note(Mu.SoftBlue, "Сон тоже услышал: около $h ${hoursWord(h)}" + (mark?.let { if (it <= 2) ", плохо" else ", хорошо" } ?: "") + ". Отмечу сам.") }
+        r.toneHint?.let { Note(Mu.Violet, it + " Это только про звук, не про чувства.") }
+        }
+        Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(30.dp)).background(Mu.White).tap("Сохранить запись") { onSave(r) }, contentAlignment = Alignment.Center) { T("Сохранить запись", ts(17f, 700, Mu.Black)) }
+        Glass(RoundedCornerShape(28.dp), Modifier.fillMaxWidth().height(56.dp).tap("Поправить капли") { onEdit(r) }) { T("Поправить капли", ts(16f, 600), Modifier.align(Alignment.Center)) }
+    }
+}
+
+@Composable
+private fun Note(c: Color, text: String) = Glass(RoundedCornerShape(24.dp), Modifier.fillMaxWidth()) {
+    Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(30.dp).clip(CircleShape).background(c)); T(text, ts(14f, 400, Mu.white(.8f), lineHeight = 1.4f))
+    }
+}
+
+fun hoursWord(h: Int) = when { h % 10 == 1 && h % 100 != 11 -> "часа"; else -> "часов" }

@@ -1,0 +1,106 @@
+T = {
+"Спасибо, что познакомились.":"Thanks for introducing yourself.",
+"ч":"h","мин":"min","голосом":"voice"," · размер капли = сила чувства":" · drop size = strength of the feeling",
+"Через":"After","день":"day","дня":"days","дней":"days",
+"Помогло":"Helped","помогает":"helps","Сон: ":"Sleep: ",
+}
+T.update({
+"Mushin · сводка":"Mushin · summary","Период: ":"Period: ","всё время":"all time","последние":"last"," · записей: ":" · entries: ","Диагнозы (со слов): ":"Diagnoses (self-reported): ",
+"Лекарства: ":"Medications: ","Чаще всего:":"Most often:"," раз, средняя сила ":" times, average strength ","Сон: в среднем ":"Sleep: on average ","меньше 6 ч: ":"under 6 h: ",
+"Повторяющиеся цепочки:":"Recurring chains:","помогает: ":"helps: ","Записи:":"Entries:","Это наблюдения из дневника, не диагноз.":"These are diary observations, not a diagnosis.",
+"Сводка":"Summary",
+})
+T.update({
+" · за ":" · last ","За месяц ":"Over the last month ","За 2 недели ":"Over the last 2 weeks ","За 3 месяца ":"Over the last 3 months ",
+"янв":"Jan","фев":"Feb","мар":"Mar","апр":"Apr","июн":"Jun","июл":"Jul","авг":"Aug","сен":"Sep","окт":"Oct","ноя":"Nov","дек":"Dec",
+})
+T.update({"Распознавание сейчас не отвечает. Попробуй ещё раз или напиши текстом.":"Speech recognition isn't responding right now. Try again or type instead."})
+T.update({"ИСТОЧНИКИ":"SOURCES","Текст написан для Mushin своими словами по материалам этих страниц. Большинство из них на английском.":"Written for Mushin in our own words, based on these pages.",
+"Worry and Rumination: пособия":"Worry and Rumination: workbooks","Sleep: пособия":"Sleep: workbooks","ВОЗ":"WHO","Депрессивное расстройство":"Depression"})
+T.update({
+"Перегрузка и общение":"Overload and socialising","Ещё заметно":"Also noticeable","ЕЩЁ ЗАМЕТНО":"ALSO NOTICEABLE",
+"За 3 месяца ты несколько раз писал, что устаёшь от шума, людей или смены планов. Так бывает при усталости и тревоге. А если это знакомо тебе с детства, такие черты иногда связаны с аутичным спектром.":"Over 3 months you wrote several times that noise, people or changed plans wear you out. This happens with tiredness and anxiety. And if it's familiar to you since childhood, such traits are sometimes linked to the autism spectrum.",
+"Это не тест и не диагноз. Узнать точнее можно только со специалистом, например пройти с ним опросник RAADS-R.":"This is not a test or a diagnosis. Only a specialist can tell more precisely, for example by going through the RAADS-R questionnaire with you.",
+"Пока можно: оставлять тихое время после людных мест, держать под рукой наушники, говорить близким, когда «батарейка» села.":"For now you can: plan quiet time after crowded places, keep headphones at hand, tell people close to you when your “battery” is low.",
+"Это не про меня":"This isn't me",
+})
+T.update({
+"Подъём настроения":"Elevated mood","Выгорание":"Burnout","Внимание":"Attention","Бессонница":"Insomnia","Показать врачу":"Show the doctor",
+"Несколько раз было много энергии и быстрых мыслей, иногда при малом сне. Это может быть просто хороший период. Но при смене лечения такой подъём важно показать врачу.":"Several times there was a lot of energy and racing thoughts, sometimes with little sleep. It may just be a good stretch. But during a change in treatment, such a lift is important to show your doctor.",
+"Не откладывай до планового приёма: напиши или позвони врачу и расскажи, что заметил.":"Don't wait for the scheduled visit: message or call your doctor and tell them what you noticed.",
+"Пока стоит беречь сон и не принимать больших решений, особенно про деньги, пару дней.":"For now, protect your sleep and avoid big decisions, especially about money, for a couple of days.",
+"В записях часто звучит, что трудно расслабиться и тревога не отпускает.":"Your entries often say it's hard to relax and the worry doesn't let go.",
+"Это темы, о которых спрашивает опросник GAD-7. Его можно пройти с врачом, это займёт пару минут.":"These are topics the GAD-7 questionnaire asks about. You can take it with your doctor; it takes a couple of minutes.",
+"Пока может помочь «Время для тревог» во вкладке «Читать» и дыхание с длинным выдохом.":"For now, “Worry time” in the Read tab and breathing with a long exhale may help.",
+"Несколько раз в записях было, что трудно уснуть, сон прерывается или утром нет сил.":"Several entries say it's hard to fall asleep, sleep is broken, or there's no energy in the morning.",
+"Это темы опросника ISI про бессонницу. Его тоже проходят с врачом. Ещё полезно взять на приём данные сна из Mushin.":"These are topics of the ISI insomnia questionnaire, also taken with a doctor. Bring your Mushin sleep data to the visit too.",
+"Пока: вставать в одно и то же время и не лежать в кровати без сна дольше 20 минут.":"For now: get up at the same time and don't lie awake in bed for more than 20 minutes.",
+"Часто звучит усталость от работы, пустота или ощущение, что всё бессмысленно.":"Tiredness from work, emptiness or a sense that nothing matters comes up often.",
+"Выгорание и депрессия похожи и часто идут вместе. Стоит рассказать об этом врачу, особенно если пустота не только про работу.":"Burnout and depression look alike and often go together. Tell your doctor, especially if the emptiness isn't only about work.",
+"Пока: отметить, после чего хоть немного легче, и оставить на это время в неделе.":"For now: notice what makes it even a little easier and keep time for it in your week.",
+"Несколько раз было, что трудно сосредоточиться, начать дело или ничего не забыть.":"Several times it was hard to focus, get started, or not forget things.",
+"Так бывает при депрессии, тревоге и недосыпе. Если это с тобой с детства, можно спросить врача про опросник ASRS.":"This happens with depression, anxiety and lack of sleep. If it's been with you since childhood, you can ask your doctor about the ASRS questionnaire.",
+"Пока: делить дела на куски по 15 минут и записывать всё сразу, не держа в голове.":"For now: split tasks into 15-minute pieces and write everything down right away instead of keeping it in your head.",
+"Приложение пока наблюдает. Через ":"The app is still observing. In ",
+" и ещё несколько записей здесь могут появиться подсказки по другим темам: тревога, сон, выгорание, внимание.":" and a few more entries, hints on other topics may appear here: anxiety, sleep, burnout, attention.",
+"Спасибо, что написал это":"Thank you for writing this",
+"Похоже, сейчас очень тяжело. Ты не один, и с этим не нужно оставаться наедине.":"It looks like things are really hard right now. You're not alone, and you don't have to face this by yourself.",
+"Позвонить: ":"Call: ","Если есть риск, что ты себе навредишь, звони 112.":"If there's a risk you might hurt yourself, call 112.",
+"Я сейчас в безопасности":"I'm safe right now",
+})
+T.update({"Позвонить":"Call"})
+T.update({"Пара слов, и капли покажут день":"A few words, and the drops will show your day"})
+T.update({
+"Первая запись. Начало положено.":"First entry. A start has been made.",
+"Третий день с дневником. Привычка начинает складываться.":"Third day with the diary. A habit is starting to form.",
+"Неделя с дневником. Это уже забота о себе.":"A week with the diary. That's real self-care.",
+"Две недели записей. Теперь приложение понимает тебя лучше.":"Two weeks of entries. The app understands you better now.",
+"Три недели с дневником. Ты правда держишься.":"Three weeks with the diary. You're really keeping at it.",
+"30 дней с дневником. Целый месяц наблюдений за собой, это много.":"30 days with the diary. A whole month of noticing yourself, that's a lot.",
+"100 дней с дневником. Это большая работа над собой.":"100 days with the diary. That's a lot of work on yourself.",
+"365 дней с дневником. Целый год заботы о себе.":"365 days with the diary. A whole year of caring for yourself.",
+"Неделя":"Week",
+})
+T.update({"Про сон: что может помочь":"About sleep: what may help"})
+T.update({
+"Открыть Mushin":"Open Mushin","Отпечаток, лицо или PIN телефона":"Fingerprint, face or phone PIN",
+"Дневник закрыт. Открой отпечатком, лицом или PIN телефона.":"The diary is locked. Open it with your fingerprint, face or phone PIN.",
+"Открыть":"Open","Замок на вход":"Lock on opening","Виброотклик":"Haptic feedback","Время для тревог":"Worry time",
+"Сначала задай PIN, отпечаток или лицо в настройках телефона":"First set a PIN, fingerprint or face unlock in your phone settings",
+"ЛЕКАРСТВА И САМОЧУВСТВИЕ":"MEDICINES AND WELLBEING","Лекарства и самочувствие":"Medicines and wellbeing","Как менялось":"How it changed",
+"Настроение":"Mood","легче вверх":"lighter is up","Напряжение":"Tension","0–100":"0–100","Сон":"Sleep","часы, до 10":"hours, up to 10","Побочки":"Side effects",
+"сегодня":"today",
+"Отметь, когда начал принимать лекарство (при добавлении), и здесь появятся линии смены схемы.":"Mark when you started a medicine (when adding it), and lines for regimen changes will appear here.",
+"В этом периоде схема не менялась.":"The regimen didn't change in this period.",
+"ПОБОЧКИ СЕГОДНЯ":"SIDE EFFECTS TODAY","Отметка в одно касание. Они попадут в сводку для врача.":"One tap to mark. They go into the summary for your doctor.",
+"Сводка для врача":"Summary for the doctor",
+"Это наблюдение по записям, а не вывод о лекарстве. Настроение меняется по многим причинам. Решения о схеме принимает врач.":"This is an observation from your entries, not a verdict on a medicine. Mood changes for many reasons. Decisions about the regimen are your doctor's.",
+"Тошнота":"Nausea","Дрожь":"Tremor","Бессонница":"Insomnia","Сонливость":"Sleepiness","Головная боль":"Headache","Головокружение":"Dizziness","Потливость":"Sweating","Сухость во рту":"Dry mouth","Нет аппетита":"No appetite",
+"настроение":"mood","напряжение":"tension","тяжело":"heavy","скорее тяжело":"rather heavy","ровно":"even","скорее легко":"rather light","легко":"light",
+"После начала":"After starting","После отмены":"After stopping","пока мало записей до и после, чтобы сравнить.":"not enough entries before and after to compare yet.",
+"Смена схемы и самочувствие:":"Regimen changes and wellbeing:","Побочные эффекты (отмечены в приложении):":"Side effects (marked in the app):",
+"Побочки сегодня, в одно касание":"Side effects today, one tap","Настроение, сон и напряжение на одной шкале со сменой схемы":"Mood, sleep and tension on one timeline with regimen changes",
+"+ Добавить лекарство":"+ Add a medicine","Когда начал принимать":"When you started","Сегодня":"Today","Вчера":"Yesterday","2 дня назад":"2 days ago","3 дня назад":"3 days ago","Неделю назад":"A week ago","Давно":"Long ago",
+"Отметка «Принято» появится во вкладке «Я». День начала встанет на шкалу «Лекарства и самочувствие».":"A “Taken” mark will appear in the Me tab. The start day goes onto the “Medicines and wellbeing” timeline.",
+"Всё как в тумане или накрывает прошлым":"Everything feels foggy, or the past floods in","Где я, какой сегодня день, холод, опора":"Where I am, what day it is, cold, ground",
+"Скажи вслух, где ты: комната, город. Это происходит сейчас, а не тогда.":"Say out loud where you are: the room, the city. This is happening now, not then.",
+"Опора":"Ground","Упрись ступнями в пол":"Press your feet into the floor","Надави сильнее и почувствуй, как пол держит тебя. Ты здесь, в своём теле.":"Press harder and feel the floor holding you. You're here, in your body.",
+"Холод":"Cold","Холодная вода":"Cold water","Подержи запястья под холодной водой или умой лицо, секунд тридцать. Можно просто взять что-то холодное в руки.":"Hold your wrists under cold water or wash your face for about thirty seconds. Or just hold something cold.",
+"Вкус":"Taste","Что-то с сильным вкусом":"Something with a strong taste","Мятная конфета, лимон, жвачка. Резкий вкус возвращает в настоящее.":"A mint, lemon, chewing gum. A sharp taste brings you back to the present.",
+"Цвет":"Colour","Найди вокруг 5 синих вещей":"Find 5 blue things around you","Назови каждую про себя. Если синих нет, ищи любой другой цвет.":"Name each one to yourself. If there's nothing blue, look for any other colour.",
+"Дальше: 5-4-3-2-1":"Next: 5-4-3-2-1","Подышать":"Breathe",
+"Напоминать каждый день":"Remind me every day","Раньше":"Earlier","Позже":"Later","Выкл":"Off","Вкл":"On",
+"Время для тревог: 15 минут, чтобы разобрать отложенное.":"Worry time: 15 minutes to sort through what you put aside.",
+"понедельник":"Monday","вторник":"Tuesday","среда":"Wednesday","четверг":"Thursday","пятница":"Friday","суббота":"Saturday","воскресенье":"Sunday",
+})
+T.update({"Напоминание выключено":"Reminder off"})
+T.update({"Закрыть дневник?":"Lock the diary?",
+"Записи личные. Mushin может открываться отпечатком, лицом или PIN телефона. Включить или выключить можно в любой момент в «Я».":"Entries are personal. Mushin can open with your fingerprint, face or phone PIN. You can turn this on or off any time in Me.",
+"Включить замок":"Turn on the lock","Не сейчас":"Not now"})
+T.update({"Название или код, например 6B00":"Name or code, e.g. 6B00",
+"МКБ-11: коды с цифры, например 6A70. Серым под кодом указан МКБ-10.":"ICD-11: codes start with a digit, e.g. 6A70. The grey code under it is ICD-10.",
+"МКБ-10: коды на F. Эти же коды стоят в DSM-5 и в большинстве справок.":"ICD-10: codes start with F. DSM-5 and most medical notes use these same codes."})
+T.update({"Название, код или сокращение: 6B00, ПТСР":"Name, code or abbreviation: 6B00, PTSD","Название, код или сокращение: F41, ОКР":"Name, code or abbreviation: F41, OCD",
+"Ничего не нашлось. Попробуй код из справки или другое слово.":"Nothing found. Try the code from your medical note or another word."})
+T.update({"Записи и настройки останутся на месте.":"Your entries and settings stay as they are.","Обновить":"Update","Позже":"Later","Не скачалось. Ещё раз":"Download failed. Try again",
+"Обновления":"Updates","Это последняя версия":"You have the latest version"})

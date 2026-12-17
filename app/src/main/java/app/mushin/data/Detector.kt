@@ -1,0 +1,203 @@
+package app.mushin.data
+
+import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
+
+/** One suggested feeling with the words it was found in. */
+data class Suggestion(val name: String, val intensity: Int, val evidence: List<IntRange>, val unsure: Boolean = false)
+
+/** Words that showed a feeling: [range] in the original text. */
+data class Hit(val range: IntRange, val emotion: String)
+
+/** What the detector learned from the user's own corrections. */
+@Serializable
+data class Learned(
+    /** stem → emotion → how many times the user confirmed it. */
+    val links: Map<String, Map<String, Int>> = emptyMap(),
+    /** "stem|emotion" pairs the user removed: never suggest again. */
+    val blocked: Set<String> = emptySet(),
+    /** emotion → average (user value − suggested value). */
+    val bias: Map<String, Float> = emptyMap(),
+    val biasN: Map<String, Int> = emptyMap(),
+    /** "words|emotion" → how many times the user saved a suggestion unchanged: it gets a bit stronger. */
+    val confirmed: Map<String, Int> = emptyMap(),
+    /** The personal model trained on every saved entry. */
+    val personal: Personal = Personal(),
+)
+
+/**
+ * Finds feelings in an entry without any network or paid service: a Russian and English
+ * dictionary of word stems and phrases, with negation ("не грустно"), intensifiers ("очень",
+ * "слегка") and word forms (stems match every ending). It also learns from the user's edits.
+ */
+object Detector {
+    private class Rule(val words: List<String>, val emotion: String, val base: Int)
+
+    private val rules: List<Rule> = Lexicon.all.flatMap { line ->
+        line.stems.map { Rule(it.lowercase().replace('ё', 'е').split(' ').filter { w -> w.isNotEmpty() }, line.emotion, line.base) }
+    }
+
+    // Short stems match too much ("зл" in "злак"): they must be short words.
+    private val shortExact = mapOf("зло" to 3, "рад" to 4, "пусто" to 5, "fun" to 3, "cry" to 3, "w" to 1, "lit" to 3, "fire" to 4, "vibe" to 6, "blue" to 4, "огонь" to 5, "лол" to 3, "кек" to 3, "ору" to 3, "горит" to 5, "чил" to 5, "ура" to 3, "класс" to 6, "мило" to 4, "бомба" to 5, "пушка" to 5, "рубит" to 5, "прет" to 4, "fried" to 5, "wiped" to 6, "ugh" to 4, "meh" to 4, "idc" to 3, "lazy" to 4, "spiral" to 9, "пон" to 3, "ужас" to 4)
+
+    private val notWords = setOf("ради", "радио", "понт", "понты")
+    private val negations = Lexicon.negations
+    private val up = Lexicon.up
+    private val down = Lexicon.down
+
+    private data class Tok(val w: String, val range: IntRange)
+
+    private fun tokens(text: String): List<Tok> =
+        Regex("[\\p{L}'’-]+").findAll(text).map { Tok(normal(it.value), it.range) }.toList()
+
+    /** Lower case, ё → е, stretched letters squeezed ("грууустно" → "грустно"), chat shorthand expanded. */
+    fun normal(w: String): String {
+        var s = w.lowercase().replace('ё', 'е').replace('’', '\'')
+        if (!s.startsWith("ах") && !s.startsWith("ха") && !s.startsWith("ha") && !s.startsWith("lo")) s = s.replace(Regex("(\\p{L})\\1{2,}"), "$1")
+        return Lexicon.short[s] ?: s
+    }
+
+    private fun matches(word: String, stem: String): Boolean {
+        val max = shortExact[stem]
+        if (max != null) return word.startsWith(stem) && word.length <= max && word !in notWords
+        return word.startsWith(stem)
+    }
+
+    fun hits(text: String, learned: Learned = Learned()): List<Pair<Hit, Int>> {
+        val t = tokens(text)
+        val out = mutableListOf<Pair<Hit, Int>>()
+        val learnedRules = learned.links.flatMap { (stem, m) -> m.filterValues { it >= 2 }.map { Rule(stem.split(' '), it.key, 50) } }
+        val all = learnedRules + rules // learned rules win a tie
+        var i = 0
+        while (i < t.size) {
+            var best: Rule? = null
+            for (rule in all) {
+                val n = rule.words.size
+                if (i + n > t.size) continue
+                if ((0 until n).all { k -> if (k < n - 1) t[i + k].w == rule.words[k] || stemOf(t[i + k].w) == rule.words[k] else matches(t[i + k].w, rule.words[k]) } && (best == null || n > best.words.size) && rule.words.joinToString(" ") + "|" + rule.emotion !in learned.blocked) best = rule
+            }
+            if (best == null) { i++; continue }
+            val n = best.words.size
+            val stemKey = best.words.joinToString(" ")
+            if ("$stemKey|${best.emotion}" in learned.blocked || (0 until n).any { stemOf(t[i + it].w) + "|" + best.emotion in learned.blocked }) { i += n; continue }
+            // look back two words for negation and intensity (the rule itself may start with "не")
+            val before = (maxOf(0, i - 2) until i).map { t[it].w }
+            val negated = best.words.first() !in negations && before.any { it in negations }
+            if (negated) { i += n; continue }
+            var v = best.base.toFloat()
+            val after = t.getOrNull(i + n)?.w
+            if (before.any { it in up } || after in up) v *= 1.4f
+            if (before.any { it in down }) v *= .6f
+            v *= 1f + .05f * minOf(learned.confirmed["$stemKey|${best.emotion}"] ?: 0, 4)
+            out += Hit(t[i].range.first..t[i + n - 1].range.last, best.emotion) to v.roundToInt().coerceIn(5, 100)
+            i += n
+        }
+        for ((re, ev) in Lexicon.brackets) re.findAll(text).forEach { out += Hit(it.range, ev.first) to ev.second }
+        for ((e, ev) in Lexicon.emoji) {
+            var at = text.indexOf(e)
+            while (at >= 0) { out += Hit(at until at + e.length, ev.first) to ev.second; at = text.indexOf(e, at + e.length) }
+        }
+        return out
+    }
+
+    /** Feelings found in [text], strongest first, adjusted by what the user corrected before. */
+    fun suggest(text: String, learned: Learned = Learned()): List<Suggestion> =
+        hits(text, learned).let { all ->
+            // "так заебись, болит горло": a happy word next to bad news is likely sarcasm, so it is offered pale, as a question
+            val sour = tokens(text).any { tk -> Lexicon.badNews.any { tk.w.startsWith(it) } }
+            all.groupBy { it.first.emotion }.map { (emo, hs) ->
+                val top = hs.maxOf { it.second }
+                var v = top + 8 * (hs.size - 1) + (learned.bias[emo] ?: 0f)
+                val unsure = sour && emo in Lexicon.bright
+                if (unsure) v *= .6f
+                Suggestion(emo, v.roundToInt().coerceIn(5, 100), hs.map { it.first.range }, unsure)
+            }.let { dict ->
+                // the personal model adds feelings the dictionary missed; while it is young they come pale, as a guess
+                val w = learned.personal.weight
+                val more = learned.personal.predict(text).filter { (emo, p) -> dict.none { it.name == emo } && p * (.5f + w) >= .6f }
+                    .map { (emo, p) -> Suggestion(emo, (learned.personal.typicalSize(emo) * (.6f + .4f * w)).roundToInt().coerceIn(5, 100), emptyList(), unsure = w < .5f || p < .8f) }
+                dict + more
+            }.sortedByDescending { it.intensity }
+        }
+
+    /** Rule keys ("words|emotion") that fired in [text], for counting confirmations. */
+    private fun firedKeys(text: String, learned: Learned): List<Pair<String, String>> {
+        val t = tokens(text)
+        return hits(text, learned).mapNotNull { (h, _) ->
+            val ws = t.filter { it.range.first >= h.range.first && it.range.last <= h.range.last }.map { it.w }
+            if (ws.isEmpty()) null else h.emotion to keyFor(ws, h.emotion)
+        }
+    }
+
+    private fun keyFor(ws: List<String>, emotion: String): String {
+        val r = rules.filter { it.emotion == emotion && it.words.size == ws.size }.firstOrNull { r -> r.words.indices.all { k -> if (k < ws.size - 1) ws[k] == r.words[k] || stemOf(ws[k]) == r.words[k] else matches(ws[k], r.words[k]) } }
+        return (r?.words ?: ws.map(::stemOf)).joinToString(" ") + "|" + emotion
+    }
+
+    /**
+     * Learn from a saved entry: [suggested] is what we offered, [kept] what the user saved.
+     * Removed suggestions block that word for that feeling; added feelings link the entry's
+     * unknown words to it (after two confirmations a word becomes a rule); changed sizes shift
+     * future sizes for that feeling.
+     */
+    fun learn(text: String, suggested: List<Suggestion>, kept: List<Felt>, prev: Learned): Learned {
+        val hs = hits(text, prev)
+        val keptNames = kept.map { it.name }.toSet()
+        val tok = tokens(text)
+        val blocked = prev.blocked.toMutableSet()
+        for (s in suggested) if (s.name !in keptNames) {
+            hs.filter { it.first.emotion == s.name }.forEach { (h, _) ->
+                tok.filter { it.range.first >= h.range.first && it.range.last <= h.range.last }.forEach { blocked += stemOf(it.w) + "|" + s.name }
+                rules.filter { it.emotion == s.name }.forEach { r ->
+                    val w = tok.firstOrNull { it.range.first == h.range.first }?.w ?: return@forEach
+                    if (matches(w, r.words.first())) blocked += r.words.joinToString(" ") + "|" + s.name
+                }
+            }
+        }
+        val links = prev.links.mapValues { it.value.toMutableMap() }.toMutableMap()
+        val confirmed = prev.confirmed.toMutableMap()
+        for ((emo, key) in firedKeys(text, prev)) {
+            val s = suggested.find { it.name == emo } ?: continue
+            val k = kept.find { it.name == emo } ?: continue
+            if (kotlin.math.abs(k.intensity - s.intensity) <= 10) {
+                confirmed[key] = (confirmed[key] ?: 0) + 1
+                // a word the user taught earlier gets one more confirmation too
+                val stemKey = key.substringBeforeLast('|')
+                links[stemKey]?.let { m -> if (emo in m) m[emo] = m.getValue(emo) + 1 }
+            }
+        }
+        val known = hs.filter { it.first.emotion in keptNames }.flatMap { (h, _) -> tok.filter { it.range.first >= h.range.first && it.range.last <= h.range.last } }.map { it.w }.toSet()
+        for (f in kept) if (suggested.none { it.name == f.name }) {
+            val words = tok.map { it.w }
+            val single = words.filter { it.length >= 5 && it !in known && it !in negations && it !in up && it !in down }.map(::stemOf)
+            // pairs like "опять дедлайн" or "не выспался" are more precise than single words
+            val pairs = words.zipWithNext().filter { (a, b) -> b.length >= 4 && b !in known && (a in negations || a.length >= 3) && a !in up && a !in down }
+                .map { (a, b) -> (if (a in negations) a else stemOf(a)) + " " + stemOf(b) }
+            (single + pairs).distinct().forEach { st ->
+                val m = links.getOrPut(st) { mutableMapOf() }; m[f.name] = (m[f.name] ?: 0) + 1
+            }
+        }
+        val bias = prev.bias.toMutableMap(); val biasN = prev.biasN.toMutableMap()
+        for (f in kept) {
+            val s = suggested.find { it.name == f.name } ?: continue
+            val n = (biasN[f.name] ?: 0) + 1
+            val diff = (f.intensity - (s.intensity - (prev.bias[f.name] ?: 0f)))
+            bias[f.name] = ((bias[f.name] ?: 0f) * (n - 1) + diff) / n
+            biasN[f.name] = n
+        }
+        return Learned(links, blocked, bias, biasN, confirmed, prev.personal.train(text, kept))
+    }
+
+    private val ru = org.tartarus.snowball.ext.russianStemmer()
+    private val en = org.tartarus.snowball.ext.englishStemmer()
+
+    /** Stem by the Snowball algorithm (BSD licence) so every form of a learned word matches: дедлайн, дедлайны, дедлайном. */
+    @Synchronized
+    fun stemOf(w: String): String {
+        if (w.length < 4) return w
+        val st = if (w.any { it in 'а'..'я' }) ru else en
+        st.current = w
+        st.stem()
+        return st.current.takeIf { it.length >= 3 } ?: w
+    }
+}
