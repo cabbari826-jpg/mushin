@@ -75,6 +75,7 @@ fun MeScreen(
     hapticsOn: Boolean = true,
     speechLabel: String = "Google",
     worryLabel: String = "Выкл",
+    onPdf: (period: Int) -> Unit = {},
 ) {
     var open by rememberSaveable { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableIntStateOf(1) }
@@ -171,7 +172,7 @@ fun MeScreen(
             T("ДЛЯ ВРАЧА", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
             Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    T("Шпаргалка на приём: с чего начать, что изменилось, вопросы. Или сводка одним файлом.", ts(15f, 400, Mu.white(.82f), lineHeight = 1.5f))
+                    T("Шпаргалка на приём: с чего начать, что изменилось, вопросы. Или сводка текстом и PDF с графиками.", ts(15f, 400, Mu.white(.82f), lineHeight = 1.5f))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("2 недели", "Месяц", "3 месяца").forEachIndexed { i, l ->
                             val on = i == period
@@ -186,10 +187,11 @@ fun MeScreen(
                         Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Mu.Blue).tap("К приёму") { onVisit(period) }, contentAlignment = Alignment.Center) {
                             T("К приёму", ts(15f, 800, Color(0xFF06121F)))
                         }
-                        Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Mu.White).tap("Сводка файлом") { onExport(period) }, contentAlignment = Alignment.Center) {
-                            T("Сводка файлом", ts(15f, 700, Mu.Black))
+                        Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Mu.White).tap("Сводка текстом") { onExport(period) }, contentAlignment = Alignment.Center) {
+                            T("Сводка текстом", ts(15f, 700, Mu.Black))
                         }
                     }
+                    Glass(RoundedCornerShape(28.dp), Modifier.fillMaxWidth().height(56.dp).tap("PDF для врача") { onPdf(period) }) { T("PDF с графиками", ts(15f, 700), Modifier.align(Alignment.Center)) }
                 }
             }
 

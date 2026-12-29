@@ -70,6 +70,7 @@ sealed interface Route {
     data object Signals : Route
     data object Wrapped : Route
     data class Visit(val period: Int = 1) : Route
+    data class DoctorPdf(val period: Int = 1) : Route
     data object AddMed : Route
     data class EditMed(val id: Long) : Route
     data object Backup : Route
@@ -332,6 +333,29 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun saveProfile(p: Profile) = viewModelScope.launch { profiles.save(p) }
 
     /** Share a plain-text summary for the doctor (period: 0 = 2 weeks, 1 = month, 2 = 3 months, 3 = everything). */
+    /** Draws the PDF on the phone; null when it could not be written. */
+    suspend fun doctorPdf(o: app.mushin.data.DoctorOptions): java.io.File? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            app.mushin.data.DoctorPdf.write(getApplication(), app.mushin.data.DoctorReport.build(profile.value ?: Profile(), entries.value, sleepList.value, meds.value, extras.value, o))
+        }.getOrNull()
+    }
+    private fun toast(s: String) = android.widget.Toast.makeText(getApplication(), I18n.tr(s), android.widget.Toast.LENGTH_LONG).show()
+    /** Opens the PDF in a viewer, or the system's share sheet. The user picks where it goes. */
+    fun openPdf(f: java.io.File, send: Boolean) {
+        val ctx = getApplication<Application>()
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val grant = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val i = if (send) android.content.Intent.createChooser(
+            android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/pdf").putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(grant), I18n.tr("PDF для врача"))
+        else android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+        runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or grant)) }.onFailure { toast("Нет приложения для просмотра PDF. Файл можно сохранить.") }
+    }
+    fun savePdf(f: java.io.File, to: android.net.Uri) = viewModelScope.launch {
+        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { getApplication<Application>().contentResolver.openOutputStream(to, "wt")!!.use { o -> f.inputStream().use { it.copyTo(o) } } }.isSuccess }
+        toast(if (ok) "PDF сохранён" else "Не получилось сохранить файл")
+    }
+
     fun export(period: Int) {
         val ctx = getApplication<Application>()
         val days = listOf(14L, 31L, 92L, 100000L)[period]
@@ -430,7 +454,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
                 app.mushin.ui.screens.MeScreen(
                     profile ?: Profile(), entries.size, Patterns.find(entries, sleepList), meds, taken,
-                    onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onEditMed = { m.go(Route.EditMed(it)) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) },
+                    onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onEditMed = { m.go(Route.EditMed(it)) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) }, onPdf = { m.go(Route.DoctorPdf(it)) },
                     onSetting = { st ->
                         when (st) {
                             app.mushin.ui.screens.Setting.Tremor -> m.go(Route.Sensors)
@@ -484,11 +508,18 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 androidx.compose.runtime.LaunchedEffect(Unit) { if (android.os.Build.VERSION.SDK_INT >= 33) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
                 app.mushin.ui.screens.RemindersScreen(ex.reminders, onBack = { m.back() }) { m.setReminders(it) }
             }
+            is Route.DoctorPdf -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.DoctorPdfScreen(
+                    entries, ex.questions.any { !it.done }, r.period, onBack = { m.back() }, make = { m.doctorPdf(it) },
+                    onView = { m.openPdf(it, send = false) }, onSend = { m.openPdf(it, send = true) }, onSave = { f, uri -> m.savePdf(f, uri) },
+                )
+            }
             is Route.Visit -> {
                 val ex by m.extras.collectAsState()
                 app.mushin.ui.screens.VisitScreen(
                     m.visit(r.period), ex.questions, onBack = { m.back() }, onQuestions = { m.setQuestions(it) },
-                    onWrite = { m.startNote(visitNote) }, onSpeak = { m.startNote(visitNote, voice = true) },
+                    onPdf = { m.go(Route.DoctorPdf(r.period)) }, onWrite = { m.startNote(visitNote) }, onSpeak = { m.startNote(visitNote, voice = true) },
                     notes = ex.notes.filter { it.about == "visit" }, onDropNote = { m.dropNote(it) },
                 )
             }

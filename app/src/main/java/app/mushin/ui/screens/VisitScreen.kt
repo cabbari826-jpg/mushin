@@ -46,7 +46,7 @@ import app.mushin.ui.todayLabel
 fun VisitScreen(
     sheet: VisitPrep.Sheet, questions: List<Question>,
     onBack: () -> Unit, onQuestions: (List<Question>) -> Unit, onWrite: () -> Unit, onSpeak: () -> Unit,
-    notes: List<app.mushin.data.PlainNote> = emptyList(), onDropNote: (app.mushin.data.PlainNote) -> Unit = {},
+    notes: List<app.mushin.data.PlainNote> = emptyList(), onDropNote: (app.mushin.data.PlainNote) -> Unit = {}, onPdf: () -> Unit = {},
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     Screen {
@@ -110,6 +110,7 @@ fun VisitScreen(
                     }
                 }
             }
+            Glass(RoundedCornerShape(28.dp), Modifier.fillMaxWidth().height(56.dp).tap("PDF для врача", onClick = onPdf)) { T("PDF с графиками для врача", ts(15f, 700), Modifier.align(Alignment.Center)) }
             Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     T("После приёма", ts(17f, 800))

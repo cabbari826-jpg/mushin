@@ -10,6 +10,9 @@ import kotlin.math.sqrt
  * how much it moves, pauses, and speech rate (words per minute from the transcript). The audio is
  * analysed as it comes and never stored.
  */
+private const val NOISE_WINDOW = 200 // 6 s of 30 ms frames
+private const val NOISE_DB = 50f // of 16-bit samples: a busy café or street; a quiet room is 25–38
+
 class ToneMeter(private val rate: Int = 16000) {
     private val frame = rate * 30 / 1000
     private val buf = ShortArray(frame); private var fill = 0
@@ -18,6 +21,19 @@ class ToneMeter(private val rate: Int = 16000) {
     private var loudSum = 0.0
     private val pitches = ArrayList<Float>()
     private var pauses = 0; private var silentRun = 0
+    // --- noise around: the quietest moments of the last seconds. Between words, sobs and breaths a voice
+    // falls back to the sound of the room, so a loud person in a quiet room is not «noise».
+    private val recent = FloatArray(NOISE_WINDOW); private var recentN = 0; private var loudRoom = 0
+    /** True once the room itself has stayed loud for a while. Only while recording, nothing is stored. */
+    @Volatile var noisy = false; private set
+    private fun room(db: Float) {
+        recent[recentN++ % NOISE_WINDOW] = db
+        if (recentN < NOISE_WINDOW || recentN % 17 != 0) return
+        val floor = recent.sortedArray()[NOISE_WINDOW / 10]
+        loudRoom = if (floor >= NOISE_DB) loudRoom + 1 else 0
+        noisy = loudRoom >= 8 // about four more seconds after the first full window
+    }
+
     /** 0..1 level for the drops. */
     @Volatile var level = 0f; private set
 
@@ -39,6 +55,7 @@ class ToneMeter(private val rate: Int = 16000) {
         val rms = sqrt(s / frame).toFloat()
         val db = 20 * log10(rms.coerceAtLeast(1f))
         noise = if (db < noise) db else noise + .01f
+        room(db)
         val voiced = db > maxOf(noise + 10, 45f)
         level = ((db - noise) / 30f).coerceIn(0f, 1f)
         if (voiced) {

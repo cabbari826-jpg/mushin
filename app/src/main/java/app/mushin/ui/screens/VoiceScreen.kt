@@ -94,6 +94,7 @@ fun VoiceScreen(
     plain: Boolean = false,
     /** tests: show the Whisper card with this download progress and failure */
     previewOffer: Pair<Float?, Boolean>? = null,
+    previewNoisy: Boolean = false,
 ) {
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(if (preview != null) "result" else "idle") }
@@ -102,6 +103,8 @@ fun VoiceScreen(
     var result by remember { mutableStateOf(preview) }
     var sec by remember { mutableIntStateOf(0) }
     var level by remember { mutableFloatStateOf(0f) }
+    // «вокруг шумно»: at most once per recording, a tap closes it, the recording goes on
+    var noisy by remember { mutableStateOf(previewNoisy) }; var noiseTold by remember { mutableStateOf(false) }
     // Whisper on the phone when chosen and downloaded; otherwise Google's recognizer
     var useWhisper by remember { mutableStateOf(app.mushin.data.SpeechInput.useWhisper(ctx)) }
     val offerWhisper = app.mushin.data.SpeechInput.engine(ctx) == "whisper" && app.mushin.data.WhisperNative.ok && !useWhisper
@@ -121,10 +124,10 @@ fun VoiceScreen(
     DisposableEffect(listener) { onDispose { listener.cancel() } }
     // the microphone never keeps running in the background: leaving the app finishes the recording
     app.mushin.ui.components.OnStop { if (mode == "listening") { scope.launch { listener.finish() }; mode = "thinking" } }
-    fun begin() { error = null; text = ""; sec = 0; listener.start(); mode = "listening" }
+    fun begin() { noisy = false; noiseTold = false; error = null; text = ""; sec = 0; listener.start(); mode = "listening" }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) begin() else error = "Без микрофона голосом не получится. Можно написать текстом." }
     LaunchedEffect(mode) {
-        while (mode == "listening") { delay(140); level = listener.tone.level; if ((System.currentTimeMillis() - listener.startedAt) / 1000 > sec) sec = ((System.currentTimeMillis() - listener.startedAt) / 1000).toInt() }
+        while (mode == "listening") { delay(140); level = listener.tone.level; if (listener.tone.noisy && !noiseTold) { noiseTold = true; noisy = true }; if ((System.currentTimeMillis() - listener.startedAt) / 1000 > sec) sec = ((System.currentTimeMillis() - listener.startedAt) / 1000).toInt() }
         if (mode == "thinking") {
             delay(300)
             text = listener.finish().ifBlank { text }
@@ -154,6 +157,7 @@ fun VoiceScreen(
                     else if (mode == "listening" && useWhisper && text.isEmpty()) T("Говори, слова появятся через несколько секунд. Паузы не страшны.", ts(19f, 500, Mu.white(.6f), lineHeight = 1.5f))
                     else BasicText(colored(text, learned, mode == "listening"), style = ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
                 }
+                if (noisy && (mode == "listening" || previewNoisy)) NoiseHint { noisy = false }
                 if (offer) WhisperOffer(if (previewOffer != null) previewOffer.first else dl, previewOffer?.second ?: dlFailed) { app.mushin.data.WhisperModel.startDownload(ctx) }
             }
             // three drops, grey until a feeling is heard; they swell with the voice
@@ -213,6 +217,18 @@ private fun colored(text: String, learned: Learned, cursor: Boolean) = buildAnno
     }
     append(text.substring(at))
     if (cursor) withStyle(SpanStyle(color = Mu.white(.35f))) { append(" …") }
+}
+
+/** A quiet suggestion while recording in a loud place. */
+@Composable
+private fun NoiseHint(onClose: () -> Unit) = Glass(RoundedCornerShape(24.dp), Modifier.fillMaxWidth().padding(top = 4.dp).tap("Закрыть подсказку", onClick = onClose)) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            T("Вокруг шумно", ts(15f, 700))
+            T("Если получится, найди место потише. Там спокойнее, и мне лучше тебя слышно. Запись идёт дальше.", ts(13f, 500, Mu.white(.7f), lineHeight = 1.4f))
+        }
+        T("×", ts(20f, 500, Mu.white(.6f)), raw = true)
+    }
 }
 
 /** Asks once to download Whisper for recognition on the phone; until then Google listens. */

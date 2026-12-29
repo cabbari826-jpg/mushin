@@ -462,6 +462,40 @@ class FeaturesTest {
             if (font == 1f && size.first != 390) rule.onRoot().captureRoboImage("build/shots/42-now-${size.second}-$kind.png")
         }
     }
+    private fun doctorData(n: Int): app.mushin.data.DoctorReport {
+        val t = java.time.LocalDate.now(); val rnd = kotlin.random.Random(4); val f = { x: String, i: Int -> app.mushin.data.Felt(x, i) }
+        val es = (0L until n).filter { it % 6 != 4L }.map { d ->
+            val calm = d < 14
+            app.mushin.data.Entry(d + 1, t.minusDays(d).atTime(19, 5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), if (d % 5 == 0L) "Долгий день, болит голова. " + "Гулял вечером и стало немного легче. ".repeat((d % 7).toInt() + 1) else "Обычный день, тошноты нет.",
+                listOf(f(if (calm) "Спокойствие" else "Тревога", 40 + rnd.nextInt(50)), f(if (rnd.nextBoolean()) "Усталость" else "Радость", 20 + rnd.nextInt(50))))
+        }
+        val sleep = (0L until n).filter { it % 8 != 3L }.map { app.mushin.data.Sleep(t.minusDays(it).toString(), 3, 4 + rnd.nextInt(5)) }
+        val ex = app.mushin.data.Extras(
+            medLog = listOf(app.mushin.data.MedEvent(t.minusDays(15).toString(), "Витамин D"), app.mushin.data.MedEvent(t.minusDays(2).toString(), "Магний", "stop")),
+            sideFx = listOf(app.mushin.data.SideFx(t.minusDays(3).toString(), "Сонливость"), app.mushin.data.SideFx(t.minusDays(9).toString(), "Сонливость")), questions = listOf(app.mushin.data.Question("Можно ли принимать утром?")),
+        )
+        return app.mushin.data.DoctorReport.build(app.mushin.data.Profile(name = "Имя"), es, sleep, listOf(app.mushin.data.Med(1, "Витамин D", "09:00")), ex, app.mushin.data.DoctorOptions(days = n.toLong(), entries = es.map { it.id }.toSet()), t)
+    }
+    // PdfDocument itself has no native code in Robolectric, so the pages are drawn on bitmaps here
+    @Test fun doctorPdfPages() {
+        for ((name, n) in listOf("50-pdf" to 31, "51-pdf-long" to 92)) {
+            var bmp: android.graphics.Bitmap? = null; var k = 0
+            val pages = app.mushin.data.DoctorPdf(ctx, doctorData(n)).draw({ i -> k = i; bmp = android.graphics.Bitmap.createBitmap(1190, 1684, android.graphics.Bitmap.Config.ARGB_8888); android.graphics.Canvas(bmp!!).apply { drawColor(-1); scale(2f, 2f) } },
+                { java.io.File("build/shots").mkdirs(); if (n == 31) java.io.File("build/shots/$name-$k.png").outputStream().use { bmp!!.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } })
+            assertTrue("$name: $pages pages", pages in 2..12)
+        }
+        val e = app.mushin.data.DoctorReport.build(app.mushin.data.Profile(), emptyList(), emptyList(), emptyList(), app.mushin.data.Extras(), app.mushin.data.DoctorOptions())
+        assertEquals(1, app.mushin.data.DoctorPdf(ctx, e).draw({ android.graphics.Canvas(android.graphics.Bitmap.createBitmap(595, 842, android.graphics.Bitmap.Config.ARGB_8888)) }, {}))
+    }
+    @Test fun doctorPdfNothingIsChosenByItself() {
+        var got: app.mushin.data.DoctorOptions? = null
+        val es = (1L..3L).map { app.mushin.data.Entry(it, System.currentTimeMillis() - it * 1000, "Запись номер $it", listOf(app.mushin.data.Felt("Радость", 50))) }
+        rule.setContent { app.mushin.ui.screens.DoctorPdfScreen(es, true, onBack = {}, make = { got = it; null }, onView = {}, onSend = {}, onSave = { _, _ -> }) }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/52-pdf-screen.png")
+        tapText("Посмотреть PDF"); rule.waitForIdle(); assertTrue(got!!.entries.isEmpty())
+        tapText("Выбрать все"); rule.waitForIdle(); tapText("Посмотреть PDF"); rule.waitForIdle(); assertEquals(setOf(1L, 2L, 3L), got!!.entries)
+    }
+    @Test fun noiseHintShot() = shot("53-noise") { app.mushin.ui.screens.VoiceScreen("ru", app.mushin.data.Learned(), app.mushin.data.VoiceBase(), false, {}, {}, {}, {}, previewNoisy = true) }
     @Test fun licensesShot() = shot("43-licenses") { app.mushin.ui.screens.LicensesScreen {} }
     @Test fun everyLicenceTextIsShipped() {
         val c = app.mushin.ui.screens.Credits.run { speech + fonts + libraries }
