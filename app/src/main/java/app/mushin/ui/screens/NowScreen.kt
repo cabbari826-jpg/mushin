@@ -54,6 +54,14 @@ import app.mushin.ui.components.ts
 import app.mushin.ui.greeting
 import app.mushin.ui.theme.Mu
 import app.mushin.ui.todayLabel
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -78,6 +86,15 @@ fun NowScreen(
     onSleepTip: (() -> Unit)? = null,
     earlier: List<Felt> = emptyList(),
 ) {
+    // The words and the buttons take what they need, the drops get the rest of the height: nothing overlaps
+    // on a small phone or with a large font. On a phone as tall as the design the drops keep their full size.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    var words by remember { mutableIntStateOf(0) }
+    var actions by remember { mutableIntStateOf(0) }
+    val field = if (words == 0 || actions == 0) 348.dp else with(dens) { (maxHeight - 130.dp - words.toDp() - 20.dp - actions.toDp() - 116.dp).coerceIn(60.dp, 348.dp) }
+    val actionsTop = 130.dp + field + with(dens) { words.toDp() } + 20.dp
+    val wide = maxWidth; val tall = maxHeight
     Screen(overlay = {
         SosPill(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 20.dp), onSos)
         TabCapsule(Tab.Now, Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp), onTab)
@@ -95,8 +112,8 @@ fun NowScreen(
         val later = { prefs.edit().putString("sleepSkip", day).apply(); skipped = true }
         if (today == null) androidx.compose.animation.AnimatedVisibility(ask || justAnswered, Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
-            SleepAsk(sleep, answer, later, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 120.dp))
-        } else Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 556.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SleepAsk(sleep, answer, later, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 120.dp).onSizeChanged { actions = it.height }.testTag("now-actions"))
+        } else Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = actionsTop).onSizeChanged { actions = it.height }.testTag("now-actions"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             androidx.compose.animation.AnimatedVisibility(ask || justAnswered, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                 SleepPills(sleep, answer, later, Modifier)
             }
@@ -109,7 +126,9 @@ fun NowScreen(
             if (onSleepTip != null && !(ask || justAnswered)) SleepTip(Modifier, onSleepTip)
         }
     }) {
-        if (today == null) EmptyNow(onWrite, onVoice) else AfterNow(today, praise, earlier)
+        if (today == null) EmptyNow(with(dens) { tall - 132.dp - actions.toDp() }, onWrite, onVoice)
+        else AfterNow(today, praise, earlier, field, wide) { words = it }
+    }
     }
 }
 
@@ -125,27 +144,39 @@ fun SosPill(modifier: Modifier, onClick: () -> Unit) {
 
 @Composable
 private fun Header(title: String) {
-    Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 64.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        T(todayLabel(), ts(15f, 600, Mu.white(.62f)))
-        T(title, ts(30f, 800, letterPx = -.5f))
+    Column(Modifier.padding(start = 28.dp, end = 170.dp, top = 64.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OneLine(todayLabel(), 15, ts(15f, 600, Mu.white(.62f)))
+        OneLine(title, 30, ts(30f, 800, letterPx = -.5f))
     }
 }
 
+/** One line that gets smaller rather than run under «Мне плохо» on a narrow phone. */
 @Composable
-private fun EmptyNow(onWrite: () -> Unit, onVoice: () -> Unit) {
+private fun OneLine(text: String, size: Int, style: androidx.compose.ui.text.TextStyle) = androidx.compose.foundation.text.BasicText(
+    I18n.tr(text), style = style, maxLines = 1, softWrap = false,
+    autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = size.sp, stepSize = .5f.sp),
+)
+
+@Composable
+private fun EmptyNow(bottom: Dp, onWrite: () -> Unit, onVoice: () -> Unit) {
     Header(greeting())
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    var all by remember { mutableIntStateOf(0) }
+    var circlePx by remember { mutableIntStateOf(0) }
+    // the circle gives way first when the sleep question needs the room
+    val circle = if (all == 0) 180.dp else with(dens) { (bottom - 150.dp - (all - circlePx).toDp()).coerceIn(72.dp, 180.dp) }
     Column(
-        Modifier.fillMaxWidth().padding(top = 150.dp),
+        Modifier.fillMaxWidth().padding(top = 150.dp).onSizeChanged { all = it.height }.testTag("now-words"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         // breathe: scale 1→1.12, opacity .55→.9 over 6s
         val t = loop(6f)
         val k = keyframes(t, floatArrayOf(0f, .5f, 1f), arrayOf(floatArrayOf(1f, .55f), floatArrayOf(1.12f, .9f), floatArrayOf(1f, .55f)))
-        Box(Modifier.size(180.dp).tap("Отметить состояние", onClick = onWrite), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(circle).onSizeChanged { circlePx = it.height }.tap("Отметить состояние", onClick = onWrite), contentAlignment = Alignment.Center) {
             // the layer must hold the whole glow (radius 120 + 2.5·40, ×1.12 breathing), or its edge shows as a square
-            Box(Modifier.requiredSize(500.dp).graphicsLayer { scaleX = k[0]; scaleY = k[0]; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
-            Glass(CircleShape, Modifier.size(180.dp)) {}
+            Box(Modifier.requiredSize(500.dp).graphicsLayer { scaleX = k[0] * (circle / 180.dp); scaleY = scaleX; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
+            Glass(CircleShape, Modifier.size(circle)) {}
             SvgIcon(Ic.Plus, 44.dp, strokeWidth = 1.6f)
         }
         Column(Modifier.padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -187,28 +218,33 @@ private fun muted(c: Color) = androidx.compose.ui.graphics.lerp(c, Color(0xFF1B1
  * felt [earlier] today stays around them, small and muted, so the day's change is visible.
  */
 @Composable
-private fun AfterNow(e: Entry, praise: String?, earlier: List<Felt>) {
+private fun AfterNow(e: Entry, praise: String?, earlier: List<Felt>, field: Dp, wide: Dp, onWords: (Int) -> Unit) {
     val top = e.felt.sortedByDescending { it.intensity }.take(3)
     val c = top.map { Emotions.color(it.name) }
     val c1 = c.getOrElse(0) { Mu.Green }; val c2 = c.getOrElse(1) { c1 }; val c3 = c.getOrElse(2) { c2 }
     val sp = 16f
     // their own layer below: in the shared goo the muted drops would melt into the bright ones
-    Box(Modifier.fillMaxWidth().padding(top = 130.dp).height(330.dp)) {
+    val fit = minOf(1f, field / 330.dp, wide / 390.dp)
+    Box(Modifier.fillMaxWidth().padding(top = 130.dp).height(field), contentAlignment = Alignment.Center) {
+    Box(Modifier.requiredSize(390.dp, 330.dp).graphicsLayer { scaleX = fit; scaleY = fit }) {
+    Box(Modifier.fillMaxSize()) {
         earlier.take(EarlierSpots.size).forEachIndexed { i, f ->
             val size = 26 + f.intensity.coerceIn(0, 100) * 22 / 100
             val (x, y) = EarlierSpots[i]
             OrbitBlob(muted(Emotions.color(f.name)), x - size / 2, y - size / 2, size, Orbits.bob, 9f + i, i % 2 == 1, 6f + i * .5f, i % 2 == 0)
         }
     }
-    Box(Modifier.fillMaxWidth().padding(top = 130.dp).height(330.dp).goo(12.dp, 24f, -10f)) {
+    Box(Modifier.fillMaxSize().goo(12.dp, 24f, -10f)) {
         OrbitBlob(c1, 60, 60, 170, Orbits.o1, sp, false, 7f, false)
         OrbitBlob(c1, 110, 30, 44, Orbits.o3, Math.round(sp * 1.25f).toFloat(), true, 5f, false)
         OrbitBlob(c2, 190, 70, 130, Orbits.o2, Math.round(sp * 1.25f).toFloat(), false, 8f, true)
         OrbitBlob(c2, 270, 200, 38, Orbits.o1, Math.round(sp * .85f).toFloat(), true, 6f, false)
         OrbitBlob(c3, 130, 180, 95, Orbits.o3, Math.round(sp * .85f).toFloat(), false, 6.5f, false)
     }
+    }
+    }
     Header("Записано")
-    Column(Modifier.fillMaxWidth().padding(top = (if (praise != null) 450 else 478).minus(if (earlier.isNotEmpty()) 22 else 0).dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 130.dp + field).onSizeChanged { onWords(it.height) }.testTag("now-words"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(top.joinToString(" · ") { it.name }, ts(20f, 800, align = TextAlign.Center), Modifier.padding(horizontal = 20.dp))
         val time = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()))
         T("$time · размер капли = сила чувства", ts(15f, 600, Mu.white(.82f)))

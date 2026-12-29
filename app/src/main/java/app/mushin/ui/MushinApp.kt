@@ -77,6 +77,7 @@ sealed interface Route {
     data class Exercise(val id: String) : Route
     data object Sensors : Route
     data object About : Route
+    data object Licenses : Route
     data object Reminders : Route
     data object Close : Route
     data object MedTimeline : Route
@@ -438,6 +439,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                             app.mushin.ui.screens.Setting.Reminders -> m.go(Route.Reminders)
                             app.mushin.ui.screens.Setting.Word, app.mushin.ui.screens.Setting.About -> m.go(Route.About)
                             app.mushin.ui.screens.Setting.Lang -> profile?.let { p -> val l = if (I18n.lang == "en") "ru" else "en"; I18n.set(m.getApplication(), l); m.saveProfile(p.copy(lang = l)); MushinWidget.refresh(m.getApplication()) }
+                            app.mushin.ui.screens.Setting.Licenses -> m.go(Route.Licenses)
                             app.mushin.ui.screens.Setting.Privacy -> m.export(3)
                             app.mushin.ui.screens.Setting.Backup -> m.go(Route.Backup)
                             app.mushin.ui.screens.Setting.Worry -> m.go(Route.Exercise("worries"))
@@ -540,6 +542,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
             }
             is Route.Note -> app.mushin.ui.screens.NoteScreen(r.title, r.hint, m.noteText, { m.noteText = it }, onBack = { m.back() }, onVoice = { m.go(Route.Dictate) }, onSave = { m.saveNote(r.about) })
             Route.Breath -> app.mushin.ui.screens.SosScreen("", onClose = { m.back() }, onCallClose = {}, onCall112 = {}, start = "breath")
+            Route.Licenses -> app.mushin.ui.screens.LicensesScreen(onBack = { m.back() })
             Route.About -> app.mushin.ui.screens.AboutScreen(onBack = { m.back() })
             Route.Close -> app.mushin.ui.screens.CloseScreen(profile?.closeName.orEmpty(), profile?.closePhone.orEmpty(), onBack = { m.back() }) { n, ph ->
                 profile?.let { m.saveProfile(it.copy(closeName = n, closePhone = ph)) }; m.back()

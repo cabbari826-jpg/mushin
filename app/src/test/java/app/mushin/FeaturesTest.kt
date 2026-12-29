@@ -433,6 +433,41 @@ class FeaturesTest {
                 if (font == 1f && size in listOf(360 to 640, 403 to 874)) rule.onRoot().captureRoboImage("build/shots/40-voice-${size.second}-${offer?.let { "${it.first}-${it.second}" } ?: "plain"}.png")
             }
     }
+    /** The home screen on any phone and font size: words never lie under the buttons, buttons never under the tabs. */
+    @Test @org.robolectric.annotation.Config(sdk = [36], qualifiers = "w480dp-h1000dp-xhdpi") fun homeNeverOverlaps() {
+        rule.mainClock.autoAdvance = false
+        val f = { n: String, i: Int -> app.mushin.data.Felt(n, i) }
+        val e = app.mushin.data.Entry(1, System.currentTimeMillis(), "", listOf(f("Тревога", 80), f("Усталость", 40)))
+        var c by androidx.compose.runtime.mutableStateOf(Triple(390 to 844, 1f, 0))
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, c.second)) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(c.first.first.dp, c.first.second.dp)) {
+                    androidx.compose.runtime.key(c) {
+                        val full = c.third == 2
+                        app.mushin.ui.screens.NowScreen(if (c.third == 0) null else e, null, { _, _ -> }, {}, {}, {}, {}, praise = if (full) "Ты ведёшь дневник уже неделю. Это правда много." else null,
+                            earlier = if (full) listOf(f("Спокойствие", 90), f("Радость", 60)) else emptyList())
+                    }
+                }
+            }
+        }
+        for (size in listOf(360 to 640, 360 to 740, 390 to 844, 403 to 874)) for (font in listOf(1f, 1.15f)) for (kind in 0..2) {
+            c = Triple(size, font, kind); step(900)
+            fun box(t: String) = rule.onNode(androidx.compose.ui.test.hasTestTag(t), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val words = box("now-words"); val act = box("now-actions"); val px = 2f
+            if (size.second >= 740) {
+                assertTrue("$c: words $words over buttons $act", words.bottom <= act.top + 1)
+                assertTrue("$c: buttons $act over the tabs", act.bottom <= (size.second - 26 - 78) * px)
+            }
+            if (font == 1f && size.first != 390) rule.onRoot().captureRoboImage("build/shots/42-now-${size.second}-$kind.png")
+        }
+    }
+    @Test fun licensesShot() = shot("43-licenses") { app.mushin.ui.screens.LicensesScreen {} }
+    @Test fun everyLicenceTextIsShipped() {
+        val c = app.mushin.ui.screens.Credits.run { speech + fonts + libraries }
+        c.forEach { x -> assertTrue(x.name, java.io.File("src/main/assets/licenses/${x.file}.txt").readText().contains(Regex("copyright|licen", RegexOption.IGNORE_CASE))) }
+        assertTrue("ICD-11 rows keep their WHO URI", java.io.File("src/main/assets/dx.tsv").readLines().filter { it.startsWith("11\t") }.all { it.split("\t").getOrNull(7).orEmpty().startsWith("http://id.who.int/icd/") })
+    }
     @Test @org.robolectric.annotation.Config(sdk = [36], qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.15f) fun homeSmallPhoneShot() = shot("41-now-small") {
         val f = { n: String, i: Int -> app.mushin.data.Felt(n, i) }
         app.mushin.ui.screens.NowScreen(app.mushin.data.Entry(1, System.currentTimeMillis(), "", listOf(f("Тревога", 80), f("Усталость", 40))), null, { _, _ -> }, {}, {}, {}, {},

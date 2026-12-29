@@ -1,6 +1,6 @@
 """Builds app/src/main/assets/dx.tsv from WHO release files (ICD-11 MMS 2024-01 simple tabulation en+ru, ICD-10/11 mapping).
 Download into a folder and pass it: python3 build.py /tmp/icd   (folders en/, ru/, map/ as unzipped from icdcdn.who.int).
-Columns: sys(11|10) code other ru en depth residual."""
+Columns: sys(11|10) code other ru en depth residual uri (ICD-11 only; the WHO licence asks to keep it)."""
 import csv, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from ru10 import RU10, SYN
@@ -23,7 +23,7 @@ for c, r in en.items():
     other = m11.get(c, '')
     if '-' in other or not other.startswith('F'): other = ''
     other = OTHER.get(c, other)
-    out.append(('11', c, other, clean(ru[c]['Title']) if c in ru else clean(r['Title']), clean(r['Title']), r['DepthInKind'], '1' if r['IsResidual'] == 'True' else '0'))
+    out.append(('11', c, other, clean(ru[c]['Title']) if c in ru else clean(r['Title']), clean(r['Title']), r['DepthInKind'], '1' if r['IsResidual'] == 'True' else '0', r['Linearization URI']))
 for c, rus in RU10.items():
     c11, t_en = m10.get(c, ('', ''))
     if not t_en: print('no ICD-10 title for', c, file=sys.stderr)

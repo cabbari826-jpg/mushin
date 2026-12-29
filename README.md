@@ -21,6 +21,8 @@ Kotlin, Jetpack Compose, Room, DataStore, WorkManager, [Haze](https://github.com
 
 ## Credits
 
-Diagnosis titles and codes (`app/src/main/assets/dx.tsv`) come from the WHO ICD-11 and ICD-10 tabulations and mapping tables, © World Health Organization, used under [CC BY-ND 3.0 IGO](https://creativecommons.org/licenses/by-nd/3.0/igo/). Russian ICD-10 titles follow the official Russian edition.
+Licence texts of everything the app ships are in `app/src/main/assets/licenses` and in the app under «Я → Лицензии».
+
+Diagnosis titles and codes (`app/src/main/assets/dx.tsv`): ICD-11, © World Health Organization, [CC BY-ND 3.0 IGO](https://creativecommons.org/licenses/by-nd/3.0/igo/), with WHO's codes and URIs; ICD-10, © World Health Organization. Everyday names, Russian ICD-10 titles and some ICD-10/11 matches are additions by Mushin, not WHO data. WHO has not endorsed this app.
 
 Speech recognition on the phone: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT, vendored in `app/src/main/cpp/whisper.cpp`, CPU part only).

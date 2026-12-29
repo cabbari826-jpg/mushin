@@ -982,3 +982,22 @@ Whisper на этом телефоне не запустится, слушает
 Скачиваю	Downloading
 Не получилось загрузить модель распознавания.	Could not load the recognition model.
 Whisper слушает без интернета и без Google. Нужно один раз скачать модель, около 190 МБ, лучше по Wi-Fi. Пока она не скачана, слушает Google.	Whisper listens without the internet and without Google. The model, about 190 MB, is downloaded once, better over Wi-Fi. Until then Google listens.
+Лицензии	Licences
+Mushin собран с помощью открытых проектов. Нажми на название, чтобы прочитать лицензию.	Mushin is built with open projects. Tap a name to read its licence.
+РЕЧЬ	SPEECH
+ШРИФТЫ	FONTS
+БИБЛИОТЕКИ	LIBRARIES
+ДИАГНОЗЫ	DIAGNOSES
+Модель распознавания речи, © OpenAI	Speech recognition model, © OpenAI
+Запускает Whisper на телефоне	Runs Whisper on the phone
+Стандартная библиотека C++	C++ standard library
+Основной шрифт	Main typeface
+Иероглифы на заставке, взяты только нужные знаки	Characters on the splash screen, only the glyphs we use
+Иероглифы в логотипе, взяты только нужные знаки	Characters in the logo, only the glyphs we use
+Экраны, база данных, фоновые задачи, © The Android Open Source Project	Screens, database, background work, © The Android Open Source Project
+Язык и его библиотеки, © JetBrains	The language and its libraries, © JetBrains
+Размытие стекла, © Chris Banes	Glass blur, © Chris Banes
+Служебные библиотеки	Utility libraries
+Основы слов в словаре чувств	Word stems in the feelings dictionary
+Хранение настроек, © Google	Stores the settings, © Google
+Mushin добавил от себя, это не данные ВОЗ: разговорные названия для поиска, русские названия МКБ-10 и часть соответствий между МКБ-10 и МКБ-11. ВОЗ не связана с Mushin и не одобряла его.	Added by Mushin, not WHO data: everyday names for the search, Russian ICD-10 titles and some of the ICD-10 to ICD-11 matches. WHO is not affiliated with Mushin and has not endorsed it.

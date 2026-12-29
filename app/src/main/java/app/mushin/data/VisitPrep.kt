@@ -10,13 +10,6 @@ object VisitPrep {
     data class Sheet(val start: String, val blocks: List<Block>, val sinceLabel: String)
 
     private val ru = Locale.forLanguageTag("ru")
-    private val sideFx = listOf(
-        "сухость во рту" to listOf("сухость", "сухо во рту"), "дрожь в руках" to listOf("дрож", "тремор", "трясут"),
-        "тошнота" to listOf("тошн", "мутит"), "головная боль" to listOf("голова болит", "болит голова", "головн"),
-        "потливость" to listOf("потею", "потлив", "пот "), "сонливость днём" to listOf("сонлив", "клонит в сон"),
-        "бессонница" to listOf("не могу заснуть", "не мог заснуть", "не спится", "бессонниц"),
-        "головокружение" to listOf("кружится", "головокруж"), "нет аппетита" to listOf("аппетит"),
-    )
     private val dark = setOf("Тревога", "Страх", "Напряжение", "Грусть", "Пустота", "Одиночество", "Усталость", "Апатия", "Раздражение", "Злость", "Обида", "Сонливость")
 
     fun weeksLabel(days: Long): String = when {
@@ -60,10 +53,8 @@ object VisitPrep {
                 medItems += if (missed == 0) "Без пропусков" else "Не отмечено приёмов: $missed"
             } else medItems += "Принимаю: " + meds.joinToString { it.name }
         }
-        val fx = sideFx.mapNotNull { (name, keys) ->
-            val n = es.count { e -> val t = (e.text + " " + e.notes.joinToString(" ") { it.text }).lowercase(ru); keys.any { it in t } }
-            if (n > 0) name to n else null
-        }.sortedByDescending { it.second }
+        val fx = es.flatMap { e -> (SideFxText.find(e.text) + e.notes.flatMap { SideFxText.find(it.text) }).toSet() }
+            .groupingBy { it }.eachCount().toList().sortedByDescending { it.second }
         if (fx.isNotEmpty()) medItems += "Отмечал: " + fx.joinToString { (n, c) -> if (c > 1) "$n ($c ${timesWord(c)})" else n }
         if (medItems.isEmpty()) medItems += "Лекарства не добавлены"
 
