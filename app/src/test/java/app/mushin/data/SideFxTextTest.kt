@@ -12,7 +12,7 @@ class SideFxTextTest {
         "дрожь в пальцах" to setOf(d), "Тошнота не проходит" to setOf(n), "тошнота так и не прошла" to setOf(n), "Меня не только тошнит, но и кружится голова" to setOf(n, "головокружение"),
         "сухость во рту и сонливость" to setOf("сухость во рту", "сонливость днём"), "Не могу заснуть третью ночь" to setOf(b), "никак не мог нормально уснуть" to setOf(b), "Опять бессонница" to setOf(b),
         "Нет аппетита" to setOf(a), "аппетит совсем пропал" to setOf(a), "аппетита почти нет" to setOf(a), "плохой аппетит" to setOf(a), "не хочу ничего есть" to setOf(a),
-        "Вчера была тошнота, сегодня нет" to setOf(n), "нет сил, тошнота" to setOf(n), "холодный пот" to setOf("потливость"),
+        "Вчера была тошнота, сегодня нет" to setOf(n), "нет сил, тошнота" to setOf(n), "голова не перестаёт болеть" to setOf(h), "руки сильно дрожат" to setOf(d), "холодный пот" to setOf("потливость"),
     )
     @Test fun denied() = check(
         "Хороший аппетит" to emptySet(), "аппетит в норме" to emptySet(), "аппетит не пропал" to emptySet(), "нет проблем с аппетитом" to emptySet(),
@@ -20,7 +20,7 @@ class SideFxTextTest {
         "голова не болит" to emptySet(), "Голова больше не кружится" to emptySet(), "Дрожь прошла" to emptySet(), "тремора нет" to emptySet(), "тошнота наконец отпустила" to emptySet(), "прошла тошнота" to emptySet(),
         "никакой сонливости" to emptySet(), "бессонницы не было" to emptySet(), "руки не дрожат" to emptySet(), "руки не трясутся" to emptySet(),
     )
-    @Test fun otherWords() = check("купил дрожжи" to emptySet(), "потом пошёл домой" to emptySet(), "сухость кожи" to emptySet(), "спал хорошо" to emptySet())
+    @Test fun otherWords() = check("купил дрожжи" to emptySet(), "дом дрожит от ветра" to emptySet(), "не страдаю от бессонницы" to emptySet(), "потом пошёл домой" to emptySet(), "сухость кожи" to emptySet(), "спал хорошо" to emptySet())
 
     @Test fun summaryForTheDoctorSkipsDenials() {
         val now = System.currentTimeMillis()

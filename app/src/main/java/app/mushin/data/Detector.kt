@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 data class Suggestion(val name: String, val intensity: Int, val evidence: List<IntRange>, val unsure: Boolean = false)
 
 /** Words that showed a feeling: [range] in the original text. */
-data class Hit(val range: IntRange, val emotion: String)
+data class Hit(val range: IntRange, val emotion: String, val unsure: Boolean = false)
 
 /** What the detector learned from the user's own corrections. */
 @Serializable
@@ -60,7 +60,7 @@ object Detector {
     private fun matches(word: String, stem: String): Boolean {
         val max = shortExact[stem]
         if (max != null) return word.startsWith(stem) && word.length <= max && word !in notWords
-        return word.startsWith(stem)
+        return word.startsWith(stem) && !word.startsWith("страхов") && !word.startsWith("застрах")
     }
 
     private val fillers = setOf("как-то", "как", "то", "прям", "прямо", "просто", "и", "что-то", "чет", "чё-то", "реально", "just", "kinda", "like", "honestly")
@@ -86,8 +86,23 @@ object Detector {
         return null
     }
 
-    fun hits(text: String, learned: Learned = Learned()): List<Pair<Hit, Int>> {
+    private val body = listOf("аппетит", "сон", "сна", "погод", "еда", "музык")
+    /** A praising word right next to appetite or sleep describes that, not the person's joy. */
+    private fun aboutBody(ws: List<Polarity.Word>, from: Int, to: Int): Boolean {
+        val w = ws[from].w
+        if (listOf("хорош", "отличн", "класс", "прекрасн").none { w.startsWith(it) }) return false
+        fun cut(i: Int) = ws[i].gap.any { it in ".,;:!?\n()" } || ws[i].w == "и" || ws[i].w == "но"
+        val near = (to until ws.size).takeWhile { it < to + 5 && !cut(it) } + (from downTo 1).takeWhile { it > from - 5 && !cut(it) }.map { it - 1 }
+        return near.any { i -> body.any { if (it.length > 4) ws[i].w.startsWith(it) else ws[i].w == it } }
+    }
+
+    /** «нет настроения», «энергии ноль», «пропал интерес»: a missing resource is a feeling of its own. */
+    private val lacking = listOf(Triple(listOf("настроени"), "Грусть", 50), Triple(listOf("энерги"), "Усталость", 55), Triple(listOf("интереса", "мотиваци", "желани"), "Апатия", 50))
+
+    /** Feelings in [text]; the ones it says are not there go to [absent]. */
+    fun hits(text: String, learned: Learned = Learned(), absent: MutableSet<String>? = null): List<Pair<Hit, Int>> {
         val t = tokens(text)
+        val ws = t.mapIndexed { k, x -> Polarity.Word(x.w, x.range, text.substring(if (k == 0) 0 else t[k - 1].range.last + 1, x.range.first)) }
         val out = mutableListOf<Pair<Hit, Int>>()
         val used = HashSet<Int>() // intensity words already spent on a feeling
         val learnedRules = learned.links.flatMap { (stem, m) -> m.filterValues { it >= 2 }.map { Rule(stem.split(' '), it.key, 50) } }
@@ -108,7 +123,15 @@ object Detector {
             val beforeIdx = (maxOf(0, i - 2) until i).filter { it !in used }
             val before = beforeIdx.map { t[it].w }
             val negated = best.words.first() !in negations && before.any { it in negations }
-            if (negated) { i += n; continue }
+            val presence = if (best.words.first() in negations) Polarity.Presence.PRESENT
+                else if (negated && (best.words.size > 1 || before.any { it in Lexicon.negations && it.any { c -> c in 'a'..'z' } })) Polarity.Presence.ABSENT
+                else Polarity.presence(ws, i until i + n)
+            if (presence == Polarity.Presence.ABSENT) { absent?.add(best.emotion); i += n; continue }
+            // «хороший аппетит», «сон отличный»: about the body, not joy
+            if (best.emotion in Lexicon.bright && aboutBody(ws, i, i + n)) { i += n; continue }
+            // «не хватает энергии» is counted below as a lack, not as energy
+            if (best.emotion == "Энергия" && n == 1 && Polarity.state(ws, i) == Polarity.State.POOR) { i += n; continue }
+            val unsure = presence == Polarity.Presence.UNSURE
             var v = best.base.toFloat()
             // and look ahead: «тревожно очень», «грустно как-то немного». Stops at the end of the sentence
             // or when the word belongs to the next feeling («тревожно, очень грустно»).
@@ -118,9 +141,12 @@ object Detector {
             if (before.any { it in up } || after in up) v *= 1.4f
             if (before.any { it in down } || after in down) v *= .6f
             v *= 1f + .05f * minOf(learned.confirmed["$stemKey|${best.emotion}"] ?: 0, 4)
-            out += Hit(t[i].range.first..t[i + n - 1].range.last, best.emotion) to v.roundToInt().coerceIn(5, 100)
+            out += Hit(t[i].range.first..t[i + n - 1].range.last, best.emotion, unsure) to (if (unsure) v * .6f else v).roundToInt().coerceIn(5, 100)
             i += n
         }
+        for (k in ws.indices) for ((stems, emo, size) in lacking)
+            if (stems.any { ws[k].w.startsWith(it) } && Polarity.state(ws, k) == Polarity.State.POOR && emo !in learned.blocked.filter { it.startsWith(stemOf(ws[k].w) + "|") }.map { it.substringAfter('|') })
+                out += Hit(ws[k].range, emo) to size
         for ((re, ev) in Lexicon.brackets) re.findAll(text).forEach { out += Hit(it.range, ev.first) to ev.second }
         for ((e, ev) in Lexicon.emoji) {
             var at = text.indexOf(e)
@@ -131,23 +157,23 @@ object Detector {
 
     /** Feelings found in [text], strongest first, adjusted by what the user corrected before. */
     fun suggest(text: String, learned: Learned = Learned()): List<Suggestion> =
-        hits(text, learned).let { all ->
+        LinkedHashSet<String>().let { gone -> hits(text, learned, gone).let { all ->
             // "так заебись, болит горло": a happy word next to bad news is likely sarcasm, so it is offered pale, as a question
             val sour = tokens(text).any { tk -> Lexicon.badNews.any { tk.w.startsWith(it) } }
             all.groupBy { it.first.emotion }.map { (emo, hs) ->
                 val top = hs.maxOf { it.second }
                 var v = top + 8 * (hs.size - 1) + (learned.bias[emo] ?: 0f)
-                val unsure = sour && emo in Lexicon.bright
+                val unsure = sour && emo in Lexicon.bright || hs.all { it.first.unsure }
                 if (unsure) v *= .6f
                 Suggestion(emo, v.roundToInt().coerceIn(5, 100), hs.map { it.first.range }, unsure)
             }.let { dict ->
                 // the personal model adds feelings the dictionary missed; while it is young they come pale, as a guess
                 val w = learned.personal.weight
-                val more = learned.personal.predict(text).filter { (emo, p) -> dict.none { it.name == emo } && p * (.5f + w) >= .6f }
+                val more = learned.personal.predict(text).filter { (emo, p) -> emo !in gone && dict.none { it.name == emo } && p * (.5f + w) >= .6f }
                     .map { (emo, p) -> Suggestion(emo, (learned.personal.typicalSize(emo) * (.6f + .4f * w)).roundToInt().coerceIn(5, 100), emptyList(), unsure = w < .5f || p < .8f) }
                 dict + more
             }.sortedByDescending { it.intensity }
-        }
+        } }
 
     /** Rule keys ("words|emotion") that fired in [text], for counting confirmations. */
     private fun firedKeys(text: String, learned: Learned): List<Pair<String, String>> {

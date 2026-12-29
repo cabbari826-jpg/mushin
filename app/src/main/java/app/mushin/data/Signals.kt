@@ -104,18 +104,28 @@ object Signals {
     )
 
     /** True when a just-written text has words about not wanting to live or self-harm. */
-    fun isRisk(text: String): Boolean = find(Entry(0, 0, text, emptyList()), riskPhrases) != null
+    fun isRisk(text: String): Boolean = find(Entry(0, 0, text, emptyList()), riskPhrases, sure = false) != null
 
     private fun norm(s: String) = s.lowercase().replace('ё', 'е')
 
-    private fun find(e: Entry, stems: List<String>): IntRange? {
+    /**
+     * The first of [stems] in the entry. With [sure], a phrase the entry denies («совсем не устал», «тоски нет»)
+     * or leaves in doubt doesn't count. Words about not wanting to live are searched without it: there it is
+     * better to offer help once too often.
+     */
+    private fun find(e: Entry, stems: List<String>, sure: Boolean = true): IntRange? {
         val t = norm(e.text + e.notes.joinToString("") { " " + it.text })
+        val ws = if (sure) Polarity.words(t) else emptyList()
         for (st in stems) {
-            val i = t.indexOf(st)
-            if (i >= 0 && (i == 0 || !t[i - 1].isLetter())) {
-                var end = i + st.length
-                while (end < t.length && t[end].isLetter()) end++
-                return i until end
+            var i = t.indexOf(st)
+            while (i >= 0) {
+                if (i == 0 || !t[i - 1].isLetter()) {
+                    var end = i + st.length
+                    while (end < t.length && t[end].isLetter()) end++
+                    val a = ws.indexOfFirst { i in it.range }; val b = ws.indexOfFirst { end - 1 in it.range }
+                    if (!sure || a < 0 || b < a || Polarity.presence(ws, a..b) == Polarity.Presence.PRESENT) return i until end
+                }
+                i = t.indexOf(st, i + 1)
             }
         }
         return null
@@ -138,7 +148,7 @@ object Signals {
         val found = themes.map { th ->
             Found(th, es.mapNotNull { e -> if ("${th.name}|${e.id}" in dismissed) null else find(e, th.stems)?.let { Quote(e.id, Insights.day(e), e.text + e.notes.joinToString("") { " " + it.text }, it) } })
         }.filter { it.quotes.isNotEmpty() }.sortedByDescending { it.quotes.size }
-        val risk = es.firstNotNullOfOrNull { e -> find(e, riskPhrases)?.let { Quote(e.id, Insights.day(e), e.text, it) } }
+        val risk = es.firstNotNullOfOrNull { e -> find(e, riskPhrases, sure = false)?.let { Quote(e.id, Insights.day(e), e.text, it) } }
         var level = levelOf(score(es, dismissed))
         if (risk != null) level = 3
         val first = all.minOfOrNull { Insights.day(it) }

@@ -14,8 +14,8 @@ android {
         applicationId = "app.mushin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.5.3"
+        versionCode = 22
+        versionName = "0.5.4"
         // on-phone speech recognition (whisper.cpp); 64-bit ARM phones only, others fall back to Google
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release") } }
