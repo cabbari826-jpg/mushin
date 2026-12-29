@@ -102,7 +102,7 @@ fun NowScreen(
         // An answer stays on screen for a moment, then the card goes away.
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val day = java.time.LocalDate.now().toString()
-        val prefs = ctx.getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE)
+        val prefs = remember { ctx.getSharedPreferences("mushin", android.content.Context.MODE_PRIVATE) }
         var skipped by androidx.compose.runtime.remember(day) { androidx.compose.runtime.mutableStateOf(prefs.getString("sleepSkip", "") == day) }
         var justAnswered by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
         androidx.compose.runtime.LaunchedEffect(justAnswered) { if (justAnswered) { kotlinx.coroutines.delay(2500); justAnswered = false } }
@@ -172,10 +172,10 @@ private fun EmptyNow(bottom: Dp, onWrite: () -> Unit, onVoice: () -> Unit) {
     ) {
         // breathe: scale 1→1.12, opacity .55→.9 over 6s
         val t = loop(6f)
-        val k = keyframes(t, floatArrayOf(0f, .5f, 1f), arrayOf(floatArrayOf(1f, .55f), floatArrayOf(1.12f, .9f), floatArrayOf(1f, .55f)))
+        val breath = arrayOf(floatArrayOf(1f, .55f), floatArrayOf(1.12f, .9f), floatArrayOf(1f, .55f))
         Box(Modifier.size(circle).onSizeChanged { circlePx = it.height }.tap("Отметить состояние", onClick = onWrite), contentAlignment = Alignment.Center) {
             // the layer must hold the whole glow (radius 120 + 2.5·40, ×1.12 breathing), or its edge shows as a square
-            Box(Modifier.requiredSize(500.dp).graphicsLayer { scaleX = k[0] * (circle / 180.dp); scaleY = scaleX; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
+            Box(Modifier.requiredSize(500.dp).graphicsLayer { val k = keyframes(t(), floatArrayOf(0f, .5f, 1f), breath); scaleX = k[0] * (circle / 180.dp); scaleY = scaleX; alpha = k[1] }.softDisc(Mu.white(.16f), 120.dp, 40.dp))
             Glass(CircleShape, Modifier.size(circle)) {}
             SvgIcon(Ic.Plus, 44.dp, strokeWidth = 1.6f)
         }
@@ -256,8 +256,8 @@ private fun AfterNow(e: Entry, praise: String?, earlier: List<Felt>, field: Dp, 
 
 @Composable
 private fun OrbitBlob(color: Color, x: Int, y: Int, size: Int, path: Array<FloatArray>, seconds: Float, reverse: Boolean, morph: Float, morphReverse: Boolean) {
-    val o = Orbits.at(loop(seconds, reverse), path)
-    Blob(color, size.dp, morph, Modifier.offset(x.dp, y.dp).graphicsLayer { translationX = o.x * density; translationY = o.y * density }, morphReverse)
+    val clock = loop(seconds, reverse)
+    Blob(color, size.dp, morph, Modifier.offset(x.dp, y.dp).graphicsLayer { val o = Orbits.at(clock(), path); translationX = o.x * density; translationY = o.y * density }, morphReverse)
 }
 
 /** Screen 2's sleep card: five blobs and hours, then a one-line summary. */

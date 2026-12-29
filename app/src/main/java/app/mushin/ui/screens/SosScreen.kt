@@ -230,10 +230,10 @@ private fun Shake(onBreath: () -> Unit) {
     val done = st == "done"
     val col = if (done) Levels[level].third else Mu.Blue
     val size by animateDpAsState(if (done) listOf(120, 150, 180)[level].dp else 140.dp, tween(400), label = "blob")
-    val jit = if (done && level > 0) loop(if (level == 1) .25f else .12f) else 0f
-    val j = keyframes(jit, floatArrayOf(0f, .25f, .5f, .75f, 1f), arrayOf(floatArrayOf(0f, 0f), floatArrayOf(-3f, 2f), floatArrayOf(3f, -2f), floatArrayOf(-2f, -3f), floatArrayOf(0f, 0f)))
+    val jit = if (done && level > 0) loop(if (level == 1) .25f else .12f) else null
+    val shake = arrayOf(floatArrayOf(0f, 0f), floatArrayOf(-3f, 2f), floatArrayOf(3f, -2f), floatArrayOf(-2f, -3f), floatArrayOf(0f, 0f))
     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 150.dp, bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) { Blob(col, size, 5f, Modifier.offset(j[0].dp, j[1].dp)) }
+        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) { Blob(col, size, 5f, Modifier.graphicsLayer { if (jit != null) { val j = keyframes(jit(), floatArrayOf(0f, .25f, .5f, .75f, 1f), shake); translationX = j[0] * density; translationY = j[1] * density } }) }
         T(if (done) Levels[level].first else if (st == "run") "Держи ровно… ${10 - sec}" else "Положи телефон на открытую ладонь", ts(28f, 800, lineHeight = 1.2f, align = TextAlign.Center))
         T(
             if (done) Levels[level].second + if (real) "" else " (Датчик движения недоступен, результат примерный.)"

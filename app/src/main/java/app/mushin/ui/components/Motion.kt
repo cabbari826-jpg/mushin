@@ -14,7 +14,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -26,13 +30,28 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** A looping 0..1 clock: `animation: x <seconds>s linear infinite` (reverse plays it backwards). */
+/**
+ * A looping 0..1 clock: `animation: x <seconds>s linear infinite` (reverse plays it backwards).
+ * It is a function on purpose: call it only while drawing or in a graphicsLayer / offset block. A clock read
+ * while composing rebuilds the whole screen on every frame, which is what made the app stutter before 0.6.1.
+ */
 @Composable
-fun loop(seconds: Float, reverse: Boolean = false): Float {
-    val t by rememberInfiniteTransition(label = "loop").animateFloat(
+fun loop(seconds: Float, reverse: Boolean = false): () -> Float {
+    val t = rememberInfiniteTransition(label = "loop").animateFloat(
         0f, 1f, infiniteRepeatable(tween((seconds * 1000).toInt().coerceAtLeast(1), easing = LinearEasing), RepeatMode.Restart), label = "t",
     )
-    return if (reverse) 1f - t else t
+    return remember(t, reverse) { if (reverse) { { 1f - t.value } } else { { t.value } } }
+}
+
+/**
+ * Grows by one each frame up to [max]. A long screen builds its lower sections with it one after another, so
+ * opening a tab never has to build everything in a single frame. It is over before the fade-in ends.
+ */
+@Composable
+fun rememberSteps(max: Int): Int {
+    var n by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (n < max) { androidx.compose.runtime.withFrameNanos { }; n++ } }
+    return n
 }
 
 /**
@@ -82,8 +101,10 @@ fun Modifier.goo(stdDeviation: Dp, mul: Float, add: Float): Modifier =
 @Composable
 fun Blob(color: Color, size: Dp, seconds: Float, modifier: Modifier = Modifier, reverse: Boolean = false) {
     val phase = loop(seconds, reverse)
+    val path = remember { Path() }
     Canvas(modifier.size(size)) {
-        drawOutline(morphAt(phase).createOutline(this.size, layoutDirection, this), color)
+        path.rewind(); morphAt(phase()).addTo(path, this.size)
+        drawPath(path, color)
     }
 }
 
@@ -95,7 +116,7 @@ fun pxToDp(px: Float): Dp = with(LocalDensity.current) { px.dp }
  * Gaussian falloff of a blurred disc, so it looks the same on every phone (and in screenshots).
  * The glow is centred in this element and may spill outside it.
  */
-fun Modifier.softDisc(color: Color, radius: Dp, sigma: Dp, alpha: Float = 1f): Modifier = this.drawBehind {
+fun Modifier.softDisc(color: Color, radius: Dp, sigma: Dp, alpha: Float = 1f): Modifier = this.drawWithCache {
     val r = radius.toPx(); val s = sigma.toPx(); val outer = r + 2.5f * s
     fun a(d: Float): Float {
         // ≈ 0.5·erfc((d − r)/(σ√2)) for a large disc
@@ -105,5 +126,7 @@ fun Modifier.softDisc(color: Color, radius: Dp, sigma: Dp, alpha: Float = 1f): M
         return (0.5f * (1f - if (x >= 0) erf else -erf)).coerceIn(0f, 1f)
     }
     val stops = (0..12).map { i -> val d = outer * i / 12f; (d / outer) to color.copy(alpha = color.alpha * alpha * a(d)) }.toTypedArray()
-    drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(*stops, center = center, radius = outer), outer, center)
+    val center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
+    val brush = androidx.compose.ui.graphics.Brush.radialGradient(*stops, center = center, radius = outer)
+    onDrawBehind { drawCircle(brush, outer, center) }
 }

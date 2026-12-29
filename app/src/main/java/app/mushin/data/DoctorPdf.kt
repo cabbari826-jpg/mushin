@@ -114,7 +114,7 @@ class DoctorPdf(ctx: Context, private val r: DoctorReport) {
             if (r.changes.isNotEmpty()) " " + tr("Цифры и линии: смены лечения из списка ниже.") else "", tp(9f, 450, Dim))
 
         if (r.showMeds) {
-            head("Смены лечения", 110f)
+            head("Смены лечения", if (r.changes.isEmpty()) 30f else 150f)
             if (r.changes.isEmpty()) text(tr("В этом периоде смены лечения не отмечены."), tp(10.5f))
             else {
                 text(tr("Средние за 7 дней до изменения и за первые дни после него, до 14. Совпадение по времени не доказывает, что причина в лекарстве."), tp(10f, 450, Dim), after = 8f)

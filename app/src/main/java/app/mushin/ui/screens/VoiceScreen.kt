@@ -155,28 +155,12 @@ fun VoiceScreen(
                 Box(Modifier.animateContentSize().heightIn(min = if (offer) 0.dp else 110.dp, max = 170.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                     if (mode == "idle" && text.isEmpty()) T(error ?: "Как спалось, что было за день, что сейчас внутри. Говори как удобно.", ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
                     else if (mode == "listening" && useWhisper && text.isEmpty()) T("Говори, слова появятся через несколько секунд. Паузы не страшны.", ts(19f, 500, Mu.white(.6f), lineHeight = 1.5f))
-                    else BasicText(colored(text, learned, mode == "listening"), style = ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
+                    else BasicText(remember(text, learned, mode == "listening") { colored(text, learned, mode == "listening") }, style = ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
                 }
                 if (noisy && (mode == "listening" || previewNoisy)) NoiseHint { noisy = false }
                 if (offer) WhisperOffer(if (previewOffer != null) previewOffer.first else dl, previewOffer?.second ?: dlFailed) { app.mushin.data.WhisperModel.startDownload(ctx) }
             }
-            // three drops, grey until a feeling is heard; they swell with the voice
-            val t = loop(9f) * 2 * Math.PI.toFloat() * 3
-            val k by animateFloatAsState(if (mode == "listening") level else if (mode == "thinking") .1f else .2f, tween(180), label = "k")
-            val conv by animateFloatAsState(if (mode == "thinking") .3f else 1f, tween(500), label = "conv")
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).testTag("voice-drops"), contentAlignment = Alignment.Center) {
-            // how much room the drops need: at rest, and at the loudest voice
-            val need = if (mode == "idle") 210f else 280f
-            val fit by animateFloatAsState(minOf(1f, maxHeight.value / need, maxWidth.value / 350f), tween(300), label = "fit")
-            if (maxHeight >= 70.dp) Box(Modifier.requiredSize(350.dp, 280.dp).graphicsLayer { scaleX = fit; scaleY = fit }.goo(12.dp, 24f, -10f)) {
-                listOf(Triple(110f, 70f, Pair(-55f, -10f)), Triple(90f, 60f, Pair(50f, -25f)), Triple(70f, 55f, Pair(20f, 50f))).forEachIndexed { i, (s0, ds, d) ->
-                    val c by animateColorAsState(sug.getOrNull(i)?.let { Emotions.color(it.name) } ?: Greys[i], tween(1200), label = "c")
-                    val size by animateDpAsState((s0 + k * ds).dp, tween(180), label = "s")
-                    val w = { j: Int -> sin(t * .5f + j * 2) * 18 * k }
-                    Blob(c, size, listOf(6f, 7f, 5f)[i], Modifier.align(Alignment.Center).offset(((d.first + w(2 * i + 1)) * conv).dp, ((d.second + w(2 * i + 2)) * conv).dp), reverse = i == 1)
-                }
-            }
-            }
+            VoiceDrops(mode, { level }, sug.take(3).map { it.name }, Modifier.fillMaxWidth().weight(1f).testTag("voice-drops"))
             }
             Column(Modifier.testTag("voice-mic"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 T(when (mode) { "listening" -> "Нажми, когда закончишь"; "thinking" -> "Ищу чувства в словах"; else -> "Нажми и говори" }, ts(15f, 600, Mu.white(.62f)))
@@ -192,7 +176,7 @@ fun VoiceScreen(
                 ) {
                     if (listening) {
                         val r = loop(1.4f)
-                        Box(Modifier.size(84.dp).graphicsLayer { scaleX = 1 + r * .5f; scaleY = 1 + r * .5f; alpha = 1 - r }.border(2.dp, Mu.Red, CircleShape))
+                        Box(Modifier.size(84.dp).graphicsLayer { val v = r(); scaleX = 1 + v * .5f; scaleY = 1 + v * .5f; alpha = 1 - v }.border(2.dp, Mu.Red, CircleShape))
                         Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(Mu.White))
                     } else SvgIcon(Ic.Mic, 32.dp, Mu.Black)
                 }
@@ -202,6 +186,30 @@ fun VoiceScreen(
             GlassIconButton(Ic.Close, "Закрыть", iconSize = 18.dp) { listener.cancel(); onClose() }
             T(if (mode == "listening") "%d:%02d".format(sec / 60, sec % 60) else app.mushin.ui.todayLabel(), ts(15f, 600, Mu.white(.62f), align = androidx.compose.ui.text.style.TextAlign.Center), Modifier.weight(1f))
             GlassIconButton(Ic.Pen, "Перейти к тексту") { scope.launch { onToText(listener.finish().ifBlank { text }) } }
+        }
+    }
+}
+
+/** Three drops, grey until a feeling is heard; they swell with the voice. All motion happens while drawing. */
+@Composable
+private fun VoiceDrops(mode: String, level: () -> Float, names: List<String>, modifier: Modifier) {
+    val clock = loop(9f)
+    val k = animateFloatAsState(if (mode == "listening") level() else if (mode == "thinking") .1f else .2f, tween(180), label = "k")
+    val conv = animateFloatAsState(if (mode == "thinking") .3f else 1f, tween(500), label = "conv")
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        // how much room the drops need: at rest, and at the loudest voice
+        val need = if (mode == "idle") 210f else 280f
+        val fit = animateFloatAsState(minOf(1f, maxHeight.value / need, maxWidth.value / 350f), tween(300), label = "fit")
+        if (maxHeight >= 70.dp) Box(Modifier.requiredSize(350.dp, 280.dp).graphicsLayer { scaleX = fit.value; scaleY = fit.value }.goo(12.dp, 24f, -10f)) {
+            listOf(Triple(110f, 70f, Pair(-55f, -10f)), Triple(90f, 60f, Pair(50f, -25f)), Triple(70f, 55f, Pair(20f, 50f))).forEachIndexed { i, (s0, ds, d) ->
+                val c by animateColorAsState(names.getOrNull(i)?.let { Emotions.color(it) } ?: Greys[i], tween(1200), label = "c")
+                Blob(c, (s0 + ds).dp, listOf(6f, 7f, 5f)[i], Modifier.align(Alignment.Center).graphicsLayer {
+                    val v = k.value; val t = clock() * 2 * Math.PI.toFloat() * 3
+                    fun w(j: Int) = sin(t * .5f + j * 2) * 18 * v
+                    val s = (s0 + v * ds) / (s0 + ds); scaleX = s; scaleY = s
+                    translationX = (d.first + w(2 * i + 1)) * conv.value * density; translationY = (d.second + w(2 * i + 2)) * conv.value * density
+                }, reverse = i == 1)
+            }
         }
     }
 }

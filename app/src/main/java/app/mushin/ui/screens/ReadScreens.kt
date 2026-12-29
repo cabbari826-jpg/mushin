@@ -67,7 +67,8 @@ fun ReaderScreen(
     entries: List<Entry>, saved: Set<Int>, read: Map<String, Int>,
     onSave: (Int) -> Unit, onArticle: (String) -> Unit, onExercise: (String) -> Unit, onTab: (Tab) -> Unit,
 ) {
-    val today = Library.forToday(entries)
+    val today = remember(entries) { Library.forToday(entries) }
+    val shown = app.mushin.ui.components.rememberSteps(24)
     Screen(overlay = { TabCapsule(Tab.Read, Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp), onTab) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 130.dp),
@@ -90,7 +91,8 @@ fun ReaderScreen(
                 }
             }
             Lab("Ещё для тебя", Modifier.padding(top = 8.dp))
-            Library.ofDay(Library.articles).filter { it.id != today.id }.forEach { a ->
+            val list = remember(today) { Library.ofDay(Library.articles).filter { it.id != today.id } }
+            list.take(3 + shown).forEach { a ->
                 Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth().tap(a.title) { onArticle(a.id) }) {
                     Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(52.dp).softDisc(a.color.copy(alpha = .55f), 26.dp, 10.dp)) { Box(Modifier.size(52.dp).clip(CircleShape).background(a.color)) }
@@ -100,11 +102,11 @@ fun ReaderScreen(
                     }
                 }
             }
-            Lab("Из книг", Modifier.padding(top = 8.dp))
-            Row(Modifier.padding(horizontal = 0.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (shown > 4) Lab("Из книг", Modifier.padding(top = 8.dp))
+            if (shown > 4) Row(Modifier.padding(horizontal = 0.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // saved quotes keep their place in the full list; the shelf starts at a new quote each day
                 val all = Library.quotes
-                Library.ofDay(all).forEach { q ->
+                remember { Library.ofDay(all) }.take(2 + (shown - 5)).forEach { q ->
                     val i = all.indexOf(q)
                     val on = i in saved
                     Glass(RoundedCornerShape(34.dp), Modifier.width(290.dp).height(250.dp)) {
@@ -121,8 +123,8 @@ fun ReaderScreen(
                     }
                 }
             }
-            Lab("Упражнения", Modifier.padding(top = 8.dp))
-            Library.exercises.forEach { e ->
+            if (shown > 8) Lab("Упражнения", Modifier.padding(top = 8.dp))
+            Library.exercises.take((shown - 8).coerceAtLeast(0)).forEach { e ->
                 Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth().tap(e.title) { onExercise(e.id) }) {
                     Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Blob(e.color, 52.dp, e.speed)

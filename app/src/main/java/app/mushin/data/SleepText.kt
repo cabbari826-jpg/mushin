@@ -29,7 +29,7 @@ object SleepHeard {
 
     /** Only the mark, from words like «не выспался», «отлично выспалась»; null if the text says nothing about sleep quality. */
     fun mark(text: String): Int? {
-        val t = norm(text)
+        val t = mine(text)
         return when {
             awful.any { it in t } -> 1
             bad.any { it in t } -> 2
@@ -42,7 +42,7 @@ object SleepHeard {
 
     /** Hours and mark, or null when no hours are named. A short night with no words about it counts as «Плохо». */
     fun parse(text: String): Pair<Int, Int?>? {
-        val t = norm(text)
+        val t = mine(text)
         val h = patterns.asSequence().flatMap { it.findAll(t) }.firstNotNullOfOrNull { hours(it.groupValues[1], "с половиной" in it.value) }
             ?: if (awful.take(4).any { it in t } && "час" !in t) 0 else null
         if (h == null || h !in 0..14) return null
@@ -56,11 +56,14 @@ object SleepHeard {
         return Math.round(v + if (half) .5 else 0.0).toInt()
     }
 
+    /** Somebody else's night («мама спала 3 часа») must not fill in the user's. */
+    private fun mine(s: String) = norm(Whose.onlyMine(s, listOf("спал", "поспал", "проспал", "спит", "сна", "высп", "уснуть", "заснуть", "бессонн", "кошмар", "просып", "проснул")))
+
     private fun norm(s: String) = s.lowercase().replace('ё', 'е').replace(Regex("\\s+"), " ")
 
     /** Words about a sleep problem in an entry (falling asleep, waking up, too little). */
     fun complaint(text: String): Boolean {
-        val t = norm(text)
+        val t = mine(text)
         return awful.any { it in t } || bad.any { it in t } ||
             listOf("не могу уснуть", "не мог уснуть", "не могла уснуть", "не могу заснуть", "долго не мог", "долго не могла", "мало сплю", "мало спал", "недосып",
                 "can't sleep", "couldn't sleep", "can't fall asleep", "not enough sleep").any { it in t }

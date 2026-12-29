@@ -13,15 +13,18 @@ object Polarity {
     enum class State { GOOD, POOR }
 
     /** A word with the text between it and the word before. */
-    class Word(val w: String, val range: IntRange, val gap: String)
+    class Word(val w: String, val range: IntRange, val gap: String, val cap: Boolean = false)
 
     fun words(text: String, normal: (String) -> String = { it.lowercase().replace('ё', 'е').replace('’', '\'') }): List<Word> {
         var end = 0
-        return Regex("[\\p{L}'’]+(?:-[\\p{L}'’]+)*").findAll(text).map { m -> Word(normal(m.value), m.range, text.substring(end, m.range.first)).also { end = m.range.last + 1 } }.toList()
+        return Regex("[\\p{L}'’]+(?:-[\\p{L}'’]+)*").findAll(text).map { m -> Word(normal(m.value), m.range, text.substring(end, m.range.first), m.value[0].isUpperCase()).also { end = m.range.last + 1 } }.toList()
     }
 
     private val split = setOf("но", "а", "зато", "однако", "хотя", "but", "though")
     private fun List<Word>.breaks(i: Int) = i in indices && (this[i].gap.any { it in ".,;:!?\n()…—–" } || this[i].gap.contains(" - ") || this[i].w in split)
+
+    /** A new part of the sentence starts at word [i]. */
+    internal fun edge(ws: List<Word>, i: Int) = ws.breaks(i)
 
     // words that take a thing away
     private val none = setOf("нет", "нету", "без", "ни", "никакой", "никакого", "никаких", "ничего", "неа", "no", "not", "never", "without", "don't", "didn't", "isn't", "wasn't", "dont", "didnt", "isnt", "wasnt", "nothing", "doesn't", "aren't", "weren't")

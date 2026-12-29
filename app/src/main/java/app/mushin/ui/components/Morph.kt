@@ -23,7 +23,10 @@ import androidx.compose.ui.unit.LayoutDirection
  * Order: top-left, top-right, bottom-right, bottom-left (as in CSS).
  */
 class BlobShape(private val r: FloatArray) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = Outline.Generic(Path().also { addTo(it, size) })
+
+    /** Adds the drop to [p], so an animation can reuse one path for all its frames. */
+    fun addTo(p: Path, size: Size) {
         val w = size.width; val h = size.height
         // CSS scales radii down when adjacent ones add up past 100%.
         var f = 1f
@@ -32,7 +35,7 @@ class BlobShape(private val r: FloatArray) : Shape {
         val tlx = r[0] * f / 100 * w; val trx = r[1] * f / 100 * w; val brx = r[2] * f / 100 * w; val blx = r[3] * f / 100 * w
         val tly = r[4] * f / 100 * h; val try_ = r[5] * f / 100 * h; val bry = r[6] * f / 100 * h; val bly = r[7] * f / 100 * h
         val k = 0.5522848f
-        val p = Path().apply {
+        p.apply {
             moveTo(tlx, 0f)
             lineTo(w - trx, 0f)
             cubicTo(w - trx + trx * k, 0f, w, try_ - try_ * k, w, try_)
@@ -44,7 +47,6 @@ class BlobShape(private val r: FloatArray) : Shape {
             cubicTo(0f, tly - tly * k, tlx - tlx * k, 0f, tlx, 0f)
             close()
         }
-        return Outline.Generic(p)
     }
 }
 

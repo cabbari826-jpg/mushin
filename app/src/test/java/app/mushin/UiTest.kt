@@ -168,6 +168,8 @@ class UiTest {
         // «Спал часов пять» filled today's sleep card by itself
         val sl = runBlocking { MushinDb.get(ctx).entries().allSleep() }.find { it.day == java.time.LocalDate.now().toString() }
         assertEquals(5, sl?.hours)
+        // the link appears once the saved night has reached the screen, which takes a moment on a busy machine
+        repeat(40) { if (rule.onAllNodesWithText("Про сон: что может помочь").fetchSemanticsNodes().isEmpty()) { Thread.sleep(100); step(200) } }
         assertTrue(rule.onAllNodesWithText("Про сон: что может помочь").fetchSemanticsNodes().isNotEmpty())
     }
 

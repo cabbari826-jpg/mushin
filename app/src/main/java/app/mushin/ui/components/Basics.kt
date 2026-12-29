@@ -110,6 +110,8 @@ class PillState(start: Int) {
         .collectLatest { at.animateTo(it, androidx.compose.animation.core.spring(.85f, 600f, .001f)) }
 }
 
+/** True under the app's own capsule: the tab screens then don't draw a second one. */
+val LocalSharedCapsule = androidx.compose.runtime.compositionLocalOf { false }
 val LocalPill = androidx.compose.runtime.compositionLocalOf<PillState?> { null }
 
 /** Keeps the pill on [current]; pass null while no tab screen is open. */
@@ -128,6 +130,7 @@ fun rememberPill(current: Tab?): PillState {
  */
 @Composable
 fun TabCapsule(current: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> Unit) {
+    if (LocalSharedCapsule.current) return
     val tabs = Tab.entries
     val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
     val now by androidx.compose.runtime.rememberUpdatedState(current)

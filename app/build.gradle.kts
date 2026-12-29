@@ -14,10 +14,10 @@ android {
         applicationId = "app.mushin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 23
-        versionName = "0.6.0"
+        versionCode = 24
+        versionName = "0.6.1"
         // on-phone speech recognition (whisper.cpp); 64-bit ARM phones only, others fall back to Google
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += (findProperty("testAbi") as String? ?: "arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=c++_static", "-DCMAKE_BUILD_TYPE=Release") } }
     }
     ndkVersion = "29.0.14206865"
@@ -26,7 +26,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }

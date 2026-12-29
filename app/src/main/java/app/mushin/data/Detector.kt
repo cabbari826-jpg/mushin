@@ -102,7 +102,7 @@ object Detector {
     /** Feelings in [text]; the ones it says are not there go to [absent]. */
     fun hits(text: String, learned: Learned = Learned(), absent: MutableSet<String>? = null): List<Pair<Hit, Int>> {
         val t = tokens(text)
-        val ws = t.mapIndexed { k, x -> Polarity.Word(x.w, x.range, text.substring(if (k == 0) 0 else t[k - 1].range.last + 1, x.range.first)) }
+        val ws = t.mapIndexed { k, x -> Polarity.Word(x.w, x.range, text.substring(if (k == 0) 0 else t[k - 1].range.last + 1, x.range.first), text[x.range.first].isUpperCase()) }
         val out = mutableListOf<Pair<Hit, Int>>()
         val used = HashSet<Int>() // intensity words already spent on a feeling
         val learnedRules = learned.links.flatMap { (stem, m) -> m.filterValues { it >= 2 }.map { Rule(stem.split(' '), it.key, 50) } }
@@ -131,7 +131,10 @@ object Detector {
             if (best.emotion in Lexicon.bright && aboutBody(ws, i, i + n)) { i += n; continue }
             // «не хватает энергии» is counted below as a lack, not as energy
             if (best.emotion == "Энергия" && n == 1 && Polarity.state(ws, i) == Polarity.State.POOR) { i += n; continue }
-            val unsure = presence == Polarity.Presence.UNSURE
+            // «маме тревожно» is not the user's feeling; a doubt is offered pale
+            val whose = Whose.owner(ws, i until i + n)
+            if (whose == Whose.Owner.OTHER) { absent?.add(best.emotion); i += n; continue }
+            val unsure = presence == Polarity.Presence.UNSURE || whose == Whose.Owner.UNSURE
             var v = best.base.toFloat()
             // and look ahead: «тревожно очень», «грустно как-то немного». Stops at the end of the sentence
             // or when the word belongs to the next feeling («тревожно, очень грустно»).
@@ -145,7 +148,7 @@ object Detector {
             i += n
         }
         for (k in ws.indices) for ((stems, emo, size) in lacking)
-            if (stems.any { ws[k].w.startsWith(it) } && Polarity.state(ws, k) == Polarity.State.POOR && emo !in learned.blocked.filter { it.startsWith(stemOf(ws[k].w) + "|") }.map { it.substringAfter('|') })
+            if (stems.any { ws[k].w.startsWith(it) } && Polarity.state(ws, k) == Polarity.State.POOR && Whose.owner(ws, k..k) == Whose.Owner.MINE && emo !in learned.blocked.filter { it.startsWith(stemOf(ws[k].w) + "|") }.map { it.substringAfter('|') })
                 out += Hit(ws[k].range, emo) to size
         for ((re, ev) in Lexicon.brackets) re.findAll(text).forEach { out += Hit(it.range, ev.first) to ev.second }
         for ((e, ev) in Lexicon.emoji) {

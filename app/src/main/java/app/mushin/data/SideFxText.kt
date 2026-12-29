@@ -34,6 +34,9 @@ object SideFxText {
     private val asleep = Regex("(?:^| )не (?:мог(?:у|ла?|ли)?|получ\\S+|удал\\S+) (?:\\S+ ){0,2}(?:за|у)снуть(?: |$)|(?:^| )не (?:спится|спалось)(?: |$)")
     private val hungry = Regex("(?:^| )не (?:хочу|хочется|хотелось|могу) (?:\\S+ )?(?:есть|кушать)(?: |$)")
 
+    /** «у мамы болит голова» is not the user's complaint, and a doubt stays out too. */
+    private fun mine(ws: List<Word>, at: IntRange) = Whose.owner(ws, at) == Whose.Owner.MINE
+
     /** Names of the side effects stated in [text]. */
     fun find(text: String): Set<String> {
         val ws = Polarity.words(text)
@@ -42,12 +45,18 @@ object SideFxText {
                 // «не» between the two words: «голова не болит», «голова сегодня почти не болит»
                 val inside = ws.subList(r.first, r.last + 1).map { it.w }
                 (r.first == r.last || inside.withIndex().none { (k, w) -> w == "нет" || w == "не" && inside.getOrNull(k + 1)?.startsWith("переста") != true && inside.getOrNull(k + 1)?.startsWith("проход") != true } || "только" in inside) &&
-                    Polarity.presence(ws, r, noun = r.first != r.last) == Presence.PRESENT
+                    Polarity.presence(ws, r, noun = r.first != r.last) == Presence.PRESENT && mine(ws, r)
             }) out += fx.name
-        if (ws.indices.any { (ws[it].w == "аппетит" || ws[it].w == "аппетита" || ws[it].w == "аппетитом") && Polarity.state(ws, it) == Polarity.State.POOR }) out += "нет аппетита"
+        if (ws.indices.any { (ws[it].w == "аппетит" || ws[it].w == "аппетита" || ws[it].w == "аппетитом") && Polarity.state(ws, it) == Polarity.State.POOR && mine(ws, it..it) }) out += "нет аппетита"
+        // the same for phrases found in the joined line: the word at the match tells whose it is
+        fun own(re: Regex, line: String) = re.findAll(line).any { m ->
+            fun at(end: Int) = (line.substring(0, end).split(' ').count { it.isNotEmpty() && it != "|" } - 1).coerceIn(0, ws.lastIndex)
+            val last = at(m.range.first + m.value.trimEnd(' ', '|').length); val n = m.value.split(' ').count { it.isNotEmpty() && it != "|" }
+            mine(ws, (last - n + 1).coerceAtLeast(0)..last)
+        }
         val line = ws.joinToString(" ") { (if (it.gap.any { c -> c in ".,;:!?\n" }) "| " else "") + it.w }
-        if (asleep.containsMatchIn(line)) out += "бессонница"
-        if (hungry.containsMatchIn(line)) out += "нет аппетита"
+        if (own(asleep, line)) out += "бессонница"
+        if (own(hungry, line)) out += "нет аппетита"
         return out
     }
 }

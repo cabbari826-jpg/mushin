@@ -61,11 +61,11 @@ fun SearchScreen(entries: List<Entry>, onBack: () -> Unit, onEntry: (Long) -> Un
     var per by rememberSaveable { mutableIntStateOf(1) }
     val days = listOf(7L, 31L, 100000L)[per]
     val ql = q.trim().lowercase()
-    val res = entries.filter { e ->
+    val res = androidx.compose.runtime.remember(entries, ql, on, days) { entries.filter { e ->
         Insights.day(e).isAfter(LocalDate.now().minusDays(days)) &&
             (on.isEmpty() || e.felt.any { Emotions.family(it.name)?.name in on }) &&
             (ql.isEmpty() || (e.text + " " + Insights.title(e) + " " + e.notes.joinToString(" ") { it.text }).lowercase().contains(ql))
-    }
+    } }
     Screen(overlay = {
         Column(
             Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Mu.Black, .85f to Mu.Black, 1f to Mu.Black.copy(alpha = 0f)))
@@ -110,12 +110,13 @@ fun SearchScreen(entries: List<Entry>, onBack: () -> Unit, onEntry: (Long) -> Un
             }
         }
     }) {
-        Column(
-            Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 218.dp, bottom = 40.dp),
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxSize().imePadding(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 218.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            T(countLabel(res.size), ts(14f, 700, Mu.white(.75f)), Modifier.padding(horizontal = 6.dp))
-            res.forEach { e ->
+            item { T(countLabel(res.size), ts(14f, 700, Mu.white(.75f)), Modifier.padding(horizontal = 6.dp)) }
+            items(res.size, key = { res[it].id }) { n ->
+                val e = res[n]
                 Glass(RoundedCornerShape(28.dp), Modifier.fillMaxWidth().tap(Insights.title(e)) { onEntry(e.id) }) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         ColorStack(e.felt.sortedByDescending { it.intensity }.take(3).map { Emotions.color(it.name) }, 26, 9)
@@ -127,11 +128,11 @@ fun SearchScreen(entries: List<Entry>, onBack: () -> Unit, onEntry: (Long) -> Un
                     }
                 }
             }
-            if (res.isEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (res.isEmpty()) item { Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.size(60.dp).clip(CircleShape).background(Mu.white(.1f)))
                 T("Ничего не нашлось", ts(17f, 700, align = TextAlign.Center))
                 T("Попробуй другое слово или убери фильтр.", ts(14f, 400, Mu.white(.6f), align = TextAlign.Center))
-            }
+            } }
         }
     }
 }

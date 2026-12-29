@@ -206,8 +206,8 @@ private fun ordinal(n: Int) = listOf("", "Первая", "Вторая", "Тре
 
 @Composable
 private fun Orbit(color: Color, x: Int, y: Int, size: Int, path: Array<FloatArray>, seconds: Float, reverse: Boolean, morph: Float, morphReverse: Boolean) {
-    val o = Orbits.at(loop(seconds, reverse), path)
-    Blob(color, size.dp, morph, Modifier.offset(x.dp, y.dp).graphicsLayer { translationX = o.x * density; translationY = o.y * density }, morphReverse)
+    val clock = loop(seconds, reverse)
+    Blob(color, size.dp, morph, Modifier.offset(x.dp, y.dp).graphicsLayer { val o = Orbits.at(clock(), path); translationX = o.x * density; translationY = o.y * density }, morphReverse)
 }
 
 /**

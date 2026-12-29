@@ -102,9 +102,9 @@ fun BoxScope.TremorSheet(onBreath: () -> Unit, onMark: () -> Unit, onAnswer: (St
         Box(Modifier.align(Alignment.CenterHorizontally).width(44.dp).height(5.dp).clip(CircleShape).background(Mu.white(.25f)))
         val done = a
         if (done == null) {
-            val j = keyframes(loop(.18f), floatArrayOf(0f, .25f, .5f, .75f, 1f), arrayOf(floatArrayOf(0f, 0f), floatArrayOf(-1.5f, 1f), floatArrayOf(1.5f, -1f), floatArrayOf(-1f, -1.5f), floatArrayOf(0f, 0f)))
+            val jit = loop(.18f); val shake = arrayOf(floatArrayOf(0f, 0f), floatArrayOf(-1.5f, 1f), floatArrayOf(1.5f, -1f), floatArrayOf(-1f, -1.5f), floatArrayOf(0f, 0f))
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Blob(Mu.Yellow, 64.dp, 4f, Modifier.offset(j[0].dp, j[1].dp))
+                Blob(Mu.Yellow, 64.dp, 4f, Modifier.graphicsLayer { val j = keyframes(jit(), floatArrayOf(0f, .25f, .5f, .75f, 1f), shake); translationX = j[0] * density; translationY = j[1] * density })
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     T("Руки немного дрожат", ts(22f, 800, lineHeight = 1.2f))
                     T("Пока ты писал, телефон в руке немного дрожал. Всё хорошо?", ts(14f, 400, Mu.white(.7f), lineHeight = 1.4f))

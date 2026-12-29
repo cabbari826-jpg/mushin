@@ -161,14 +161,14 @@ private fun Cluster(felt: List<Felt>, guesses: Set<String>, onFocus: (String) ->
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth().height(170.dp).goo(9.dp, 22f, -9f), horizontalArrangement = Arrangement.spacedBy((-28).dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             felt.forEachIndexed { i, f ->
-                val bob = Orbits.at(loop(7f + i * 1.7f), Orbits.bob)
+                val clock = loop(7f + i * 1.7f)
                 val size by animateDpAsState((40 + f.intensity * .9f).dp, tween(120), label = "size")
                 // rise .7s cubic-bezier(.2,.9,.3,1.2): from 80px below, scale .3, transparent
                 val rise = remember(f.name) { Animatable(0f) }
                 LaunchedEffect(f.name) { rise.animateTo(1f, tween(700, easing = CubicBezierEasing(.2f, .9f, .3f, 1.2f))) }
-                val r = rise.value
                 Box(
                     Modifier.graphicsLayer {
+                            val bob = Orbits.at(clock(), Orbits.bob); val r = rise.value
                             translationX = bob.x * density; translationY = (bob.y + 80f * (1f - r)) * density
                             val s = .3f + .7f * r; scaleX = s; scaleY = s; alpha = r.coerceIn(0f, 1f) * (if (f.name in guesses) .45f else 1f)
                         }

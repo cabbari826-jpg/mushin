@@ -65,7 +65,7 @@ fun MedTimelineScreen(
     var period by rememberSaveable { mutableIntStateOf(0) }
     val len = listOf(14L, 31L, 92L)[period]
     val from = today.minusDays(len - 1)
-    val days = MedTimeline.days(entries, sleep, fx, from, today)
+    val days = androidx.compose.runtime.remember(entries, sleep, fx, from) { MedTimeline.days(entries, sleep, fx, from, today) }
     val marks = log.filter { val d = LocalDate.parse(it.day); !d.isBefore(from) && !d.isAfter(today) }.sortedBy { it.day }
     val todayFx = fx.filter { it.day == today.toString() }.map { it.name }.toSet()
     Screen {
@@ -110,7 +110,7 @@ fun MedTimelineScreen(
                 ts(14f, 400, Mu.white(.62f), lineHeight = 1.5f), Modifier.padding(horizontal = 8.dp),
             )
             marks.forEach { e ->
-                val c = MedTimeline.compare(e, entries, sleep, fx, today)
+                val c = androidx.compose.runtime.remember(e, entries, sleep, fx) { MedTimeline.compare(e, entries, sleep, fx, today) }
                 Glass(RoundedCornerShape(26.dp), Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.padding(top = 4.dp).size(10.dp).clip(CircleShape).background(MarkC))

@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,21 +48,22 @@ fun Modifier.glass(shape: Shape, haze: HazeState?, shadow: Boolean = true): Modi
     var m = this
     if (shadow) m = m.dropShadow(shape, Shadow(radius = 30.dp, offset = DpOffset(0.dp, 10.dp), color = Color.Black.copy(alpha = .45f)))
     m = m.clip(shape)
-    m = if (haze != null) m.hazeEffect(haze, GlassStyle) else m.background(Color.White.copy(alpha = .07f))
+    m = if (haze != null) m.hazeEffect(haze, GlassStyle) { inputScale = dev.chrisbanes.haze.HazeInputScale.Auto } else m.background(Color.White.copy(alpha = .07f))
     return m
         .border(1.dp, Color.White.copy(alpha = .14f), shape)
-        .drawWithContent {
-            drawContent()
+        .drawWithCache {
             // inset 0 1px 0 rgba(255,255,255,.2): a light line just inside the top edge
             val outline = shape.createOutline(size, layoutDirection, this)
-            clipPath(Path().apply { addOutline(outline) }) {
+            val clip = Path().apply { addOutline(outline) }
+            val light = Brush.verticalGradient(listOf(Color.White.copy(alpha = .2f), Color.Transparent), 0f, 3.dp.toPx())
+            val stroke = Stroke(1.dp.toPx())
+            onDrawWithContent {
+            drawContent()
+            clipPath(clip) {
                 translate(0f, 1.dp.toPx()) {
-                    drawOutline(
-                        outline,
-                        Brush.verticalGradient(listOf(Color.White.copy(alpha = .2f), Color.Transparent), 0f, 3.dp.toPx()),
-                        style = Stroke(1.dp.toPx()),
-                    )
+                    drawOutline(outline, light, style = stroke)
                 }
+            }
             }
         }
 }

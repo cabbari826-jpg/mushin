@@ -91,10 +91,10 @@ fun EntryScreen(
                 val spots = listOf(Triple(70, 30, Orbits.o1 to (9f to false)), Triple(170, 40, Orbits.o2 to (11f to false)), Triple(150, 110, Orbits.o1 to (8f to true)))
                 felt.take(3).forEachIndexed { i, f ->
                     val (x, y, orbit) = spots[i]
-                    val o = Orbits.at(loop(orbit.second.first, orbit.second.second), orbit.first)
+                    val clock = loop(orbit.second.first, orbit.second.second)
                     Blob(
                         Emotions.color(f.name), (40 + f.intensity * .9f).dp, listOf(7f, 8f, 6f)[i],
-                        Modifier.offset(x.dp, y.dp).graphicsLayer { translationX = o.x * density; translationY = o.y * density }, reverse = i == 1,
+                        Modifier.offset(x.dp, y.dp).graphicsLayer { val o = Orbits.at(clock(), orbit.first); translationX = o.x * density; translationY = o.y * density }, reverse = i == 1,
                     )
                 }
             }

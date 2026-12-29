@@ -119,16 +119,15 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
 
     Screen {
         // drifting glows
-        val ta = keyframes(loop(14f), floatArrayOf(0f, .5f, 1f), arrayOf(floatArrayOf(0f, 0f, 1f), floatArrayOf(34f, -26f, 1.1f), floatArrayOf(0f, 0f, 1f)))
-        val tb = keyframes(loop(19f, true), floatArrayOf(0f, .5f, 1f), arrayOf(floatArrayOf(0f, 0f, 1f), floatArrayOf(34f, -26f, 1.1f), floatArrayOf(0f, 0f, 1f)))
+        val la = loop(14f); val lb = loop(19f, true); val drift = arrayOf(floatArrayOf(0f, 0f, 1f), floatArrayOf(34f, -26f, 1.1f), floatArrayOf(0f, 0f, 1f))
         Box(
             Modifier.offset((-110).dp, (-140).dp).size(420.dp)
-                .graphicsLayer { translationX = ta[0] * density; translationY = ta[1] * density; scaleX = ta[2]; scaleY = ta[2] }
+                .graphicsLayer { val ta = keyframes(la(), floatArrayOf(0f, .5f, 1f), drift); translationX = ta[0] * density; translationY = ta[1] * density; scaleX = ta[2]; scaleY = ta[2] }
                 .softDisc(acc, 210.dp, 90.dp, .55f),
         )
         Box(
             Modifier.align(Alignment.BottomEnd).offset(130.dp, (-90).dp).size(340.dp)
-                .graphicsLayer { translationX = tb[0] * density; translationY = tb[1] * density; scaleX = tb[2]; scaleY = tb[2] }
+                .graphicsLayer { val tb = keyframes(lb(), floatArrayOf(0f, .5f, 1f), drift); translationX = tb[0] * density; translationY = tb[1] * density; scaleX = tb[2]; scaleY = tb[2] }
                 .softDisc(accB, 170.dp, 90.dp, .38f),
         )
 

@@ -79,6 +79,7 @@ fun MeScreen(
 ) {
     var open by rememberSaveable { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableIntStateOf(1) }
+    val shown = app.mushin.ui.components.rememberSteps(4)
     Screen(overlay = { TabCapsule(Tab.Me, Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp), onTab) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 140.dp),
@@ -129,6 +130,7 @@ fun MeScreen(
             }
             T("Цепочки собираются из твоих записей со временем. Можно поправить любой шаг.", ts(12f, 400, Mu.white(.55f), lineHeight = 1.5f), Modifier.padding(horizontal = 8.dp))
 
+            if (shown > 0) {
             T("ЛЕКАРСТВА", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
             Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
@@ -169,6 +171,8 @@ fun MeScreen(
                 }
             }
 
+            }
+            if (shown > 1) {
             T("ДЛЯ ВРАЧА", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
             Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -195,6 +199,8 @@ fun MeScreen(
                 }
             }
 
+            }
+            if (shown > 2) {
             T("НАСТРОЙКИ", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
             val rows = listOf(
                 Triple("Замечать дрожь", if (profile.tremor) "Вкл" else "Выкл", Setting.Tremor),
@@ -221,6 +227,7 @@ fun MeScreen(
                         if (i < rows.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(Mu.white(.08f)))
                     }
                 }
+            }
             }
         }
     }

@@ -17,6 +17,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.padding
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -406,7 +409,13 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
     val pill = app.mushin.ui.components.rememberPill((m.route as? Route.Tabs)?.tab)
     androidx.compose.runtime.CompositionLocalProvider(app.mushin.ui.components.LocalPill provides pill) {
-    AnimatedContent(m.route, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { r ->
+    // One capsule over all the tabs: while they change it stays still and its glass is drawn once, not twice.
+    // The care and lock sheets must cover it, so while they are open the screen draws its own underneath them.
+    val shared = m.route is Route.Tabs && !(((m.route as Route.Tabs).tab == Tab.Now) && (m.care || m.offerLock))
+    val under = remember { dev.chrisbanes.haze.HazeState() }
+    androidx.compose.runtime.CompositionLocalProvider(app.mushin.ui.components.LocalSharedCapsule provides shared) {
+    // the old screen is gone before the new one is fully in: two living screens at once were too much to draw
+    AnimatedContent(m.route, if (shared) Modifier.hazeSource(under) else Modifier, transitionSpec = { fadeIn(tween(200, 60)) togetherWith fadeOut(tween(100)) }, label = "route") { r ->
         when (r) {
             Route.Splash -> SplashGate(profile) { onboarded -> if (m.route == Route.Splash) m.root(if (onboarded) Route.Tabs(Tab.Now) else Route.Onboarding) }
             Route.Onboarding -> OnboardingRoute(m)
@@ -453,7 +462,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 var speech by androidx.compose.runtime.remember { mutableStateOf(app.mushin.data.SpeechInput.label(ctx0)) }
                 var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
                 app.mushin.ui.screens.MeScreen(
-                    profile ?: Profile(), entries.size, Patterns.find(entries, sleepList), meds, taken,
+                    profile ?: Profile(), entries.size, remember(entries, sleepList) { Patterns.find(entries, sleepList) }, meds, taken,
                     onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onEditMed = { m.go(Route.EditMed(it)) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) }, onPdf = { m.go(Route.DoctorPdf(it)) },
                     onSetting = { st ->
                         when (st) {
@@ -553,7 +562,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
             Route.Signals -> {
                 val ex by m.extras.collectAsState()
                 app.mushin.ui.screens.SignalsScreen(
-                    Signals.report(entries, ex.dismissed), onBack = { m.back() }, onDismiss = { m.dismissSignal(it) }, onSos = { m.go(Route.Sos) },
+                    remember(entries, ex.dismissed) { Signals.report(entries, ex.dismissed) }, onBack = { m.back() }, onDismiss = { m.dismissSignal(it) }, onSos = { m.go(Route.Sos) },
                     onRead = { m.go(Route.Article("tired")) }, onDoctor = { m.export(0) },
                 )
             }
@@ -622,6 +631,14 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 app.mushin.ui.screens.WrappedScreen(s, onClose = { m.back() }, onDoctor = { m.export(1) })
             }
             else -> ComingSoon(Tab.Now) { m.root(Route.Tabs(it)) }
+        }
+    }
+    }
+    var lastTab by remember { mutableStateOf(Tab.Now) }
+    (m.route as? Route.Tabs)?.let { lastTab = it.tab }
+    androidx.compose.animation.AnimatedVisibility(shared, Modifier.align(androidx.compose.ui.Alignment.BottomCenter), enter = fadeIn(tween(200, 60)), exit = fadeOut(tween(100))) {
+        androidx.compose.runtime.CompositionLocalProvider(app.mushin.ui.components.LocalHaze provides under) {
+            app.mushin.ui.components.TabCapsule(lastTab, Modifier.padding(bottom = androidx.compose.ui.unit.Dp(26f))) { m.root(Route.Tabs(it)) }
         }
     }
     } // LocalPill

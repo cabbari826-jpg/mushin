@@ -114,8 +114,11 @@ object Signals {
      * better to offer help once too often.
      */
     private fun find(e: Entry, stems: List<String>, sure: Boolean = true): IntRange? {
+        // word positions must match the original, which still has its capitals
+        val raw = e.text + e.notes.joinToString("") { " " + it.text }
         val t = norm(e.text + e.notes.joinToString("") { " " + it.text })
-        val ws = if (sure) Polarity.words(t) else emptyList()
+        // most phrases are not in the entry at all: split it into words only when one is
+        val ws by lazy(LazyThreadSafetyMode.NONE) { if (sure) Polarity.words(if (raw.length == t.length) raw else t) else emptyList() }
         for (st in stems) {
             var i = t.indexOf(st)
             while (i >= 0) {
@@ -123,7 +126,7 @@ object Signals {
                     var end = i + st.length
                     while (end < t.length && t[end].isLetter()) end++
                     val a = ws.indexOfFirst { i in it.range }; val b = ws.indexOfFirst { end - 1 in it.range }
-                    if (!sure || a < 0 || b < a || Polarity.presence(ws, a..b) == Polarity.Presence.PRESENT) return i until end
+                    if (!sure || a < 0 || b < a || Polarity.presence(ws, a..b) == Polarity.Presence.PRESENT && Whose.owner(ws, a..b) == Whose.Owner.MINE) return i until end
                 }
                 i = t.indexOf(st, i + 1)
             }

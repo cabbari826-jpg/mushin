@@ -43,6 +43,10 @@ import app.mushin.ui.components.softDisc
 import app.mushin.ui.components.tap
 import app.mushin.ui.components.ts
 import app.mushin.ui.theme.Mu
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
 import java.time.LocalDate
 import java.time.format.TextStyle
 
@@ -62,67 +66,75 @@ fun DiaryScreen(
     var month by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
     val week = (6 downTo 0).map { today.minusDays(it.toLong()) }
-    val byDay = entries.groupBy(Insights::day)
-    val scope = entries.filter { Insights.day(it).isAfter(today.minusDays(if (month) 31 else 7)) }
+    val byDay = remember(entries) { entries.groupBy(Insights::day) }
+    val scope = remember(entries, month, today) { entries.filter { Insights.day(it).isAfter(today.minusDays(if (month) 31 else 7)) } }
+    val summary = remember(scope, sleep, month) { Insights.summary(scope, month, sleep) }
 
     Screen(overlay = { TabCapsule(Tab.Diary, Modifier.align(Alignment.BottomCenter).padding(bottom = 26.dp), onTab) }) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 130.dp),
+        // lazy: only the rows on the screen are built, so opening the tab and scrolling stay smooth
+        LazyColumn(
+            Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 130.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("Дневник", ts(30f, 800, letterPx = -.5f), Modifier.weight(1f))
-                GlassIconButton(Ic.Search, "Поиск по записям", onClick = onSearch)
+            item {
+                Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    T("Дневник", ts(30f, 800, letterPx = -.5f), Modifier.weight(1f))
+                    GlassIconButton(Ic.Search, "Поиск по записям", onClick = onSearch)
+                }
             }
-            Segmented(listOf("Неделя", "Месяц"), if (month) 1 else 0) { month = it == 1 }
-
-            Glass(RoundedCornerShape(34.dp), Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
-                        week.forEachIndexed { i, d ->
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Insights.dayColors(byDay[d].orEmpty()).forEach { c ->
-                                    Box(Modifier.size(26.dp).softDisc(c, 13.dp, 7.dp).clip(CircleShape).background(c))
+            item {
+                Segmented(listOf("Неделя", "Месяц"), if (month) 1 else 0) { month = it == 1 }
+            }
+            item {
+                Glass(RoundedCornerShape(34.dp), Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
+                            week.forEachIndexed { i, d ->
+                                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Insights.dayColors(byDay[d].orEmpty()).forEach { c ->
+                                        Box(Modifier.size(26.dp).softDisc(c, 13.dp, 7.dp).clip(CircleShape).background(c))
+                                    }
+                                    T(ShortDays[d.dayOfWeek.value - 1], ts(12f, 700, if (i == 6) Mu.White else Mu.white(.55f)), Modifier.padding(top = 4.dp))
                                 }
-                                T(ShortDays[d.dayOfWeek.value - 1], ts(12f, 700, if (i == 6) Mu.White else Mu.white(.55f)), Modifier.padding(top = 4.dp))
+                            }
+                        }
+                        T(summary, ts(16f, 400, Mu.white(.85f), lineHeight = 1.5f))
+                    }
+                }
+            }
+            item {
+                Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth().tap("Что я замечаю", onClick = onSignals)) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(40.dp).clip(CircleShape).background(Mu.Orange))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            T("Что я замечаю", ts(16f, 700)); T("Сигналы из твоих записей за 2 недели", ts(13f, 400, Mu.white(.66f)))
+                        }
+                        T("→", ts(20f, 400, Mu.white(.6f)))
+                    }
+                }
+            }
+            item {
+                Glass(RoundedCornerShape(34.dp), Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        T("Сон, часов", ts(15f, 700))
+                        val byDate = sleep.associateBy { it.day }
+                        Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                            week.forEach { d ->
+                                val h = byDate[d.toString()]?.hours
+                                Box(
+                                    Modifier.weight(1f).height(if (h == null) 6.dp else (h / 9f * 80f).coerceIn(6f, 80f).dp)
+                                        .clip(RoundedCornerShape(999.dp)).background(Mu.SoftBlue.copy(alpha = if (h == null) .15f else if (h < 6) .45f else .95f)),
+                                )
                             }
                         }
                     }
-                    T(Insights.summary(scope, month, sleep), ts(16f, 400, Mu.white(.85f), lineHeight = 1.5f))
                 }
             }
+            item { T("ЗАПИСИ", ts(13f, 700, Mu.white(.6f), letterPx = 1.2f), Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) }
+            if (entries.isEmpty()) item { T("Здесь будут твои записи.", ts(15f, 500, Mu.white(.6f)), Modifier.padding(horizontal = 8.dp)) }
+            items(entries.take(if (month) 60 else 20), key = { it.id }) { e -> EntryRow(e, onEntry) }
 
-            Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth().tap("Что я замечаю", onClick = onSignals)) {
-                Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Mu.Orange))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        T("Что я замечаю", ts(16f, 700)); T("Сигналы из твоих записей за 2 недели", ts(13f, 400, Mu.white(.66f)))
-                    }
-                    T("→", ts(20f, 400, Mu.white(.6f)))
-                }
-            }
-
-            Glass(RoundedCornerShape(34.dp), Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    T("Сон, часов", ts(15f, 700))
-                    val byDate = sleep.associateBy { it.day }
-                    Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        week.forEach { d ->
-                            val h = byDate[d.toString()]?.hours
-                            Box(
-                                Modifier.weight(1f).height(if (h == null) 6.dp else (h / 9f * 80f).coerceIn(6f, 80f).dp)
-                                    .clip(RoundedCornerShape(999.dp)).background(Mu.SoftBlue.copy(alpha = if (h == null) .15f else if (h < 6) .45f else .95f)),
-                            )
-                        }
-                    }
-                }
-            }
-
-            T("ЗАПИСИ", ts(13f, 700, Mu.white(.6f), letterPx = 1.2f), Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp))
-            if (entries.isEmpty()) T("Здесь будут твои записи.", ts(15f, 500, Mu.white(.6f)), Modifier.padding(horizontal = 8.dp))
-            entries.take(if (month) 60 else 20).forEach { e -> EntryRow(e, onEntry) }
-
-            WrappedPromo(onWrapped)
+            item { WrappedPromo(onWrapped) }
         }
     }
 }
