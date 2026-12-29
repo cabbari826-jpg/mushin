@@ -33,6 +33,8 @@ import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.unit.dp
 import app.mushin.data.Emotions
 import app.mushin.data.Entry
+import app.mushin.data.I18n
+import app.mushin.data.Felt
 import app.mushin.data.Sleep
 import app.mushin.ui.Screen
 import app.mushin.ui.components.Blob
@@ -74,6 +76,7 @@ fun NowScreen(
     onTab: (Tab) -> Unit,
     praise: String? = null,
     onSleepTip: (() -> Unit)? = null,
+    earlier: List<Felt> = emptyList(),
 ) {
     Screen(overlay = {
         SosPill(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 20.dp), onSos)
@@ -106,7 +109,7 @@ fun NowScreen(
             if (onSleepTip != null && !(ask || justAnswered)) SleepTip(Modifier, onSleepTip)
         }
     }) {
-        if (today == null) EmptyNow(onWrite, onVoice) else AfterNow(today, praise)
+        if (today == null) EmptyNow(onWrite, onVoice) else AfterNow(today, praise, earlier)
     }
 }
 
@@ -166,13 +169,37 @@ private fun PillAction(label: String, icon: String, onClick: () -> Unit, small: 
     }
 }
 
-/** Screen 4: the entry's colours float in a goo layer; drop size follows the strongest feelings. */
+/** Free places at the edges of the field for the day's earlier drops: x, y of the centre, dp. */
+private val EarlierSpots = listOf(46 to 268, 344 to 40, 36 to 34, 352 to 256)
+
+/** «Раньше: …» on one line: only whole names, the strongest first. */
+internal fun earlierLine(names: List<String>): String {
+    var line = I18n.tr("Раньше") + ": " + names.first()
+    for (n in names.drop(1)) { if (line.length + n.length + 3 > 48) break; line += " · $n" }
+    return line
+}
+
+/** An earlier feeling: the same colour, muted but still opaque. */
+private fun muted(c: Color) = androidx.compose.ui.graphics.lerp(c, Color(0xFF1B1B1F), .5f)
+
+/**
+ * Screen 4: the entry's colours float in a goo layer; drop size follows the strongest feelings. What was
+ * felt [earlier] today stays around them, small and muted, so the day's change is visible.
+ */
 @Composable
-private fun AfterNow(e: Entry, praise: String?) {
+private fun AfterNow(e: Entry, praise: String?, earlier: List<Felt>) {
     val top = e.felt.sortedByDescending { it.intensity }.take(3)
     val c = top.map { Emotions.color(it.name) }
     val c1 = c.getOrElse(0) { Mu.Green }; val c2 = c.getOrElse(1) { c1 }; val c3 = c.getOrElse(2) { c2 }
     val sp = 16f
+    // their own layer below: in the shared goo the muted drops would melt into the bright ones
+    Box(Modifier.fillMaxWidth().padding(top = 130.dp).height(330.dp)) {
+        earlier.take(EarlierSpots.size).forEachIndexed { i, f ->
+            val size = 26 + f.intensity.coerceIn(0, 100) * 22 / 100
+            val (x, y) = EarlierSpots[i]
+            OrbitBlob(muted(Emotions.color(f.name)), x - size / 2, y - size / 2, size, Orbits.bob, 9f + i, i % 2 == 1, 6f + i * .5f, i % 2 == 0)
+        }
+    }
     Box(Modifier.fillMaxWidth().padding(top = 130.dp).height(330.dp).goo(12.dp, 24f, -10f)) {
         OrbitBlob(c1, 60, 60, 170, Orbits.o1, sp, false, 7f, false)
         OrbitBlob(c1, 110, 30, 44, Orbits.o3, Math.round(sp * 1.25f).toFloat(), true, 5f, false)
@@ -181,10 +208,11 @@ private fun AfterNow(e: Entry, praise: String?) {
         OrbitBlob(c3, 130, 180, 95, Orbits.o3, Math.round(sp * .85f).toFloat(), false, 6.5f, false)
     }
     Header("Записано")
-    Column(Modifier.fillMaxWidth().padding(top = if (praise != null) 450.dp else 478.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = (if (praise != null) 450 else 478).minus(if (earlier.isNotEmpty()) 22 else 0).dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(top.joinToString(" · ") { it.name }, ts(20f, 800, align = TextAlign.Center), Modifier.padding(horizontal = 20.dp))
         val time = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()))
         T("$time · размер капли = сила чувства", ts(15f, 600, Mu.white(.82f)))
+        if (earlier.isNotEmpty()) T(earlierLine(earlier.map { I18n.tr(it.name) }), ts(13f, 600, Mu.white(.6f), align = TextAlign.Center), Modifier.padding(horizontal = 28.dp), maxLines = 1, raw = true)
         // praise for keeping the diary: only on milestone days (1, 3, 7, 14, 21, 30…), never about gaps
         if (praise != null) T(praise, ts(14f, 600, Mu.Yellow, align = TextAlign.Center), Modifier.padding(horizontal = 28.dp))
     }

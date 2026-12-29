@@ -379,6 +379,8 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
     }
 
     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+    val pill = app.mushin.ui.components.rememberPill((m.route as? Route.Tabs)?.tab)
+    androidx.compose.runtime.CompositionLocalProvider(app.mushin.ui.components.LocalPill provides pill) {
     AnimatedContent(m.route, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "route") { r ->
         when (r) {
             Route.Splash -> SplashGate(profile) { onboarded -> if (m.route == Route.Splash) m.root(if (onboarded) Route.Tabs(Tab.Now) else Route.Onboarding) }
@@ -396,6 +398,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 Tab.Now -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                     NowScreen(
                         today, sleep, { mark, h -> m.setSleep(mark, h) },
+                        earlier = remember(entries, today) { today?.let { app.mushin.data.Insights.earlierToday(entries, it) }.orEmpty() },
                         onWrite = { m.go(Route.Checkin) }, onVoice = { m.go(Route.Voice) }, onSos = { m.go(Route.Sos) },
                         onTab = { m.root(Route.Tabs(it)) },
                         praise = if (m.care) null else remember(entries) { Praise.milestone(entries) },
@@ -587,6 +590,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
             else -> ComingSoon(Tab.Now) { m.root(Route.Tabs(it)) }
         }
     }
+    } // LocalPill
     // once per start, quietly: is there a newer Mushin on GitHub?
     val onTabs = m.route is Route.Tabs
     androidx.compose.runtime.LaunchedEffect(onTabs) { if (onTabs) { m.checkUpdate(ctx0.applicationContext, false); app.mushin.data.LibraryFeed.refresh(ctx0.applicationContext) } }

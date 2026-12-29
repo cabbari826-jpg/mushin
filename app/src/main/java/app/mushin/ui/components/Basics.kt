@@ -1,5 +1,8 @@
 package app.mushin.ui.components
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.onSizeChanged
@@ -93,6 +96,32 @@ enum class Tab(val label: String, val icon: String) {
 }
 
 /**
+ * Where the light pill of the capsule is, in tabs (0 = the first). Every tab screen draws its own capsule, so
+ * the place is kept above the screens: the pill then travels from the tab that was open to the one chosen,
+ * and both capsules show it in the same spot while the screens cross-fade.
+ */
+class PillState(start: Int) {
+    /** Where the pill is heading: a tab, or the finger while it slides. */
+    var goal by androidx.compose.runtime.mutableFloatStateOf(start.toFloat())
+    val at = androidx.compose.animation.core.Animatable(start.toFloat())
+    val tab: Int get() = (goal + .5f).toInt().coerceIn(0, Tab.entries.size - 1)
+
+    suspend fun run(): Unit = androidx.compose.runtime.snapshotFlow { goal }
+        .collectLatest { at.animateTo(it, androidx.compose.animation.core.spring(.85f, 600f, .001f)) }
+}
+
+val LocalPill = androidx.compose.runtime.compositionLocalOf<PillState?> { null }
+
+/** Keeps the pill on [current]; pass null while no tab screen is open. */
+@Composable
+fun rememberPill(current: Tab?): PillState {
+    val pill = androidx.compose.runtime.remember { PillState(current?.ordinal ?: 0) }
+    androidx.compose.runtime.LaunchedEffect(current) { if (current != null) pill.goal = current.ordinal.toFloat() }
+    androidx.compose.runtime.LaunchedEffect(pill) { pill.run() }
+    return pill
+}
+
+/**
  * The four big tabs in one glass capsule (bottom 26, sides 14, height 78, radius 39). As on the iPhone,
  * a finger can slide along the capsule: the light pill follows it, ticks on each tab, and the tab under
  * it opens on release.
@@ -102,41 +131,39 @@ fun TabCapsule(current: Tab, modifier: Modifier = Modifier, onSelect: (Tab) -> U
     val tabs = Tab.entries
     val select by androidx.compose.runtime.rememberUpdatedState(onSelect)
     val now by androidx.compose.runtime.rememberUpdatedState(current)
+    val pill = LocalPill.current ?: rememberPill(current)
     var w by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    var drag by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.toPx() }
     val cell = ((w - gap * (tabs.size - 1)) / tabs.size).coerceAtLeast(1f)
-    val step = cell + gap
-    val maxX = step * (tabs.size - 1)
-    val hover = drag?.let { ((it / step) + .5f).toInt().coerceIn(0, tabs.size - 1) } ?: tabs.indexOf(current)
-    val target = drag ?: (tabs.indexOf(current) * step)
-    val x by androidx.compose.animation.core.animateFloatAsState(
-        target, if (drag != null) androidx.compose.animation.core.snap() else androidx.compose.animation.core.spring(.8f, 500f), label = "pill",
-    )
     Glass(RoundedCornerShape(39.dp), modifier.padding(horizontal = 14.dp).fillMaxWidth().height(78.dp)) {
         Box(
             Modifier.fillMaxWidth().padding(6.dp).onSizeChanged { w = it.width }
-                .pointerInput(Unit) {
+                .pointerInput(pill) {
+                    // measured here: this block outlives the composition it was created in
+                    fun under(x: Float): Float {
+                        val c = (size.width - gap * (tabs.size - 1)) / tabs.size
+                        return ((x - c / 2) / (c + gap)).coerceIn(0f, tabs.size - 1f)
+                    }
                     var last = -1
                     detectHorizontalDragGestures(
-                        onDragStart = { o -> drag = (o.x - cell / 2).coerceIn(0f, maxX); last = -1 },
-                        onDragEnd = { val i = ((drag ?: 0f) / step + .5f).toInt().coerceIn(0, tabs.size - 1); drag = null; if (tabs[i] != now) select(tabs[i]) },
-                        onDragCancel = { drag = null },
-                    ) { ch, dx ->
+                        onDragStart = { o -> pill.goal = under(o.x); last = pill.tab },
+                        onDragEnd = { val i = pill.tab; pill.goal = i.toFloat(); if (tabs[i] != now) select(tabs[i]) },
+                        onDragCancel = { pill.goal = now.ordinal.toFloat() },
+                    ) { ch, _ ->
                         ch.consume()
-                        drag = ((drag ?: 0f) + dx).coerceIn(0f, maxX)
-                        val i = ((drag ?: 0f) / step + .5f).toInt()
-                        if (i != last) { if (last >= 0) Haptics.tick(); last = i }
+                        pill.goal = under(ch.position.x)
+                        if (pill.tab != last) { Haptics.tick(); last = pill.tab }
                     }
                 },
         ) {
             if (w > 0) Box(
-                Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), 0) }
+                Modifier.offset { androidx.compose.ui.unit.IntOffset((pill.at.value * (cell + gap)).roundToInt(), 0) }
+                    .testTag("pill")
                     .width(with(androidx.compose.ui.platform.LocalDensity.current) { cell.toDp() }).fillMaxHeight()
                     .clip(RoundedCornerShape(33.dp)).background(Mu.white(.16f)),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                tabs.forEachIndexed { i, t -> TabItem(t, i == hover) { onSelect(t) } }
+                tabs.forEachIndexed { i, t -> TabItem(t, i == pill.tab) { onSelect(t) } }
             }
         }
     }

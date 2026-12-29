@@ -14,6 +14,13 @@ object Insights {
 
     fun day(e: Entry): LocalDate = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault()).toLocalDate()
 
+    /** Feelings from the entries made earlier on the day of [latest] that [latest] itself doesn't name, strongest first. */
+    fun earlierToday(entries: List<Entry>, latest: Entry, max: Int = 4): List<Felt> {
+        val now = latest.felt.map { it.name }.toSet()
+        return entries.filter { it.id != latest.id && it.at <= latest.at && day(it) == day(latest) }.flatMap { it.felt }.filter { it.name !in now }
+            .groupBy { it.name }.map { (n, v) -> Felt(n, v.maxOf { it.intensity }) }.sortedByDescending { it.intensity }.take(max)
+    }
+
     /** Colours for one day: the strongest feelings of that day's entries, up to [max]. */
     fun dayColors(entries: List<Entry>, max: Int = 3): List<Color> =
         entries.flatMap { it.felt }.groupBy { it.name }.mapValues { (_, v) -> v.maxOf { it.intensity } }

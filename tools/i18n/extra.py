@@ -118,3 +118,4 @@ T.update({"Ещё запись":"New entry","Готово":"Done","Законч�
 "Распознавание прямо на телефоне":"Recognition right on the phone","Скачать модель":"Download the model","Скачиваю":"Downloading",
 "Не получилось загрузить модель распознавания.":"Could not load the recognition model.",
 "Whisper слушает без интернета и без Google. Нужно один раз скачать модель, около 190 МБ, лучше по Wi-Fi. Пока она не скачана, слушает Google.":"Whisper listens without the internet and without Google. The model, about 190 MB, is downloaded once, better over Wi-Fi. Until then Google listens."})
+T.update({"Раньше":"Earlier"})

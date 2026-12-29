@@ -36,6 +36,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.onLast
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
@@ -332,6 +333,30 @@ class FeaturesTest {
         assertEquals(setOf("Спокойно и хорошо", "Накрыла сильная тревога"), entriesNow().map { it.text }.toSet())
     }
 
+    /** The pill's left edge in every capsule on screen (two while tabs cross-fade), frame by frame. */
+    private fun pillPath(ms: Int = 900): List<List<Float>> = (0 until ms / 48).map {
+        rule.mainClock.advanceTimeBy(48); rule.waitForIdle()
+        rule.onAllNodes(androidx.compose.ui.test.hasTestTag("pill"), useUnmergedTree = true).fetchSemanticsNodes().map { n -> n.positionInRoot.x }
+    }.filter { it.isNotEmpty() }
+
+    @Test fun pillTravelsFromTheOpenTabToTheChosenOne() {
+        openApp()
+        fun tap(t: String) = rule.onAllNodesWithContentDescription(t).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        val home = pillPath(100).last().first()
+        tap("Я"); val right = pillPath()
+        val me = right.last().single()
+        assertTrue("goes right $right", me > home + 400 && right.first().all { it < home + 0.7f * (me - home) })
+        tap("Читать"); val left = pillPath()
+        val read = left.last().single()
+        assertTrue("starts at the open tab $left", left.first().all { it > read && it <= me + 1 })
+        assertTrue("never jumps to the left edge $left", left.flatten().all { it > read - 20 })
+        assertTrue("both capsules agree $left", left.all { f -> f.all { kotlin.math.abs(it - f[0]) < 1.5f } })
+        tap("Сейчас"); tap("Я"); assertEquals("quick change of mind", me, pillPath().last().single(), 1.5f)
+        rule.onAllNodesWithContentDescription("Я").onLast().performTouchInput { swipe(center, center - androidx.compose.ui.geometry.Offset(width * 2.2f, 0f), 300) }
+        val diary = pillPath().last().single()
+        assertTrue("swipe lands on the diary $diary", diary > home + 100 && diary < read - 100)
+    }
+
     @Test fun leavingACorrectionNeverOverwritesTheOldEntry() {
         openApp()
         val m = AppModel(ctx)
@@ -371,6 +396,19 @@ class FeaturesTest {
 
     @Test fun homeWithSleepQuestionShot() = shot("30-now-more") {
         app.mushin.ui.screens.NowScreen(app.mushin.data.Entry(1, System.currentTimeMillis(), "", listOf(app.mushin.data.Felt("Тревога", 80), app.mushin.data.Felt("Спокойствие", 40))), null, { _, _ -> }, {}, {}, {}, {})
+    }
+    @Test fun homeWithEarlierDropsShot() = shot("33-now-earlier") {
+        val f = { n: String, i: Int -> app.mushin.data.Felt(n, i) }
+        app.mushin.ui.screens.NowScreen(app.mushin.data.Entry(1, System.currentTimeMillis(), "", listOf(f("Тревога", 80), f("Усталость", 40))), app.mushin.data.Sleep("2026-12-29", 4, 7), { _, _ -> }, {}, {}, {}, {},
+            praise = "Ты ведёшь дневник уже неделю. Это правда много.", onSleepTip = {}, earlier = listOf(f("Спокойствие", 90), f("Радость", 60), f("Грусть", 40), f("Злость", 20)))
+    }
+    @Test fun earlierFeelingsOfTheDay() {
+        val noon = java.time.LocalDate.of(2026, 12, 28).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        fun e(id: Long, h: Int, vararg f: Pair<String, Int>) = app.mushin.data.Entry(id, noon + h * 3_600_000L, "", f.map { app.mushin.data.Felt(it.first, it.second) })
+        val last = e(4, 5, "Тревога" to 80)
+        val all = listOf(last, e(3, 2, "Спокойствие" to 30, "Тревога" to 20), e(2, 0, "Спокойствие" to 70, "Радость" to 90), e(1, -20, "Грусть" to 90))
+        assertEquals(listOf("Радость" to 90, "Спокойствие" to 70), app.mushin.data.Insights.earlierToday(all, last).map { it.name to it.intensity })
+        assertTrue(app.mushin.data.Insights.earlierToday(listOf(last), last).isEmpty())
     }
     @Test fun noteShot() = shot("31-note") { app.mushin.ui.screens.NoteScreen("После приёма", "Что сказал врач? Что изменилось в лечении? Когда следующий приём?", "", {}, {}, {}, {}) }
     @Test fun breathDoneShot() {
