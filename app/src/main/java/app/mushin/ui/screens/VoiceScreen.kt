@@ -5,6 +5,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -88,6 +92,8 @@ fun VoiceScreen(
     preview: VoiceResult? = null,
     /** dictation for a plain note: no feelings, the text just goes back */
     plain: Boolean = false,
+    /** tests: show the Whisper card with this download progress and failure */
+    previewOffer: Pair<Float?, Boolean>? = null,
 ) {
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(if (preview != null) "result" else "idle") }
@@ -134,23 +140,31 @@ fun VoiceScreen(
     }
     app.mushin.ui.components.KeepScreenOn(mode == "listening")
     val sug = remember(text) { Detector.suggest(text, learned) }
+    val offer = mode == "idle" && (offerWhisper || previewOffer != null)
     Screen {
         if (mode == "result" && result != null) Result(result!!, onSave, onEdit)
-        else {
-            Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // one column, so nothing can lie over anything else on any phone: words and the card take what they need,
+        // the drops live in the space left above the microphone and shrink to fit it
+        else Column(Modifier.fillMaxSize().padding(top = 140.dp, bottom = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp).testTag("voice-top"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 T(when (mode) { "listening" -> "Слушаю"; "thinking" -> "Разбираю…"; else -> "Расскажи, как ты" }, ts(30f, 800, letterPx = -.5f))
-                Box(Modifier.heightIn(min = 110.dp, max = 170.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
+                Box(Modifier.animateContentSize().heightIn(min = if (offer) 0.dp else 110.dp, max = 170.dp).verticalScroll(rememberScrollState(), reverseScrolling = true)) {
                     if (mode == "idle" && text.isEmpty()) T(error ?: "Как спалось, что было за день, что сейчас внутри. Говори как удобно.", ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
                     else if (mode == "listening" && useWhisper && text.isEmpty()) T("Говори, слова появятся через несколько секунд. Паузы не страшны.", ts(19f, 500, Mu.white(.6f), lineHeight = 1.5f))
                     else BasicText(colored(text, learned, mode == "listening"), style = ts(19f, 500, Mu.white(.9f), lineHeight = 1.5f))
                 }
-                if (mode == "idle" && offerWhisper) WhisperOffer(dl, dlFailed) { app.mushin.data.WhisperModel.startDownload(ctx) }
+                if (offer) WhisperOffer(if (previewOffer != null) previewOffer.first else dl, previewOffer?.second ?: dlFailed) { app.mushin.data.WhisperModel.startDownload(ctx) }
             }
             // three drops, grey until a feeling is heard; they swell with the voice
             val t = loop(9f) * 2 * Math.PI.toFloat() * 3
             val k by animateFloatAsState(if (mode == "listening") level else if (mode == "thinking") .1f else .2f, tween(180), label = "k")
             val conv by animateFloatAsState(if (mode == "thinking") .3f else 1f, tween(500), label = "conv")
-            Box(Modifier.fillMaxWidth().padding(top = 330.dp).height(280.dp).goo(12.dp, 24f, -10f)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).testTag("voice-drops"), contentAlignment = Alignment.Center) {
+            // how much room the drops need: at rest, and at the loudest voice
+            val need = if (mode == "idle") 210f else 280f
+            val fit by animateFloatAsState(minOf(1f, maxHeight.value / need, maxWidth.value / 350f), tween(300), label = "fit")
+            if (maxHeight >= 70.dp) Box(Modifier.requiredSize(350.dp, 280.dp).graphicsLayer { scaleX = fit; scaleY = fit }.goo(12.dp, 24f, -10f)) {
                 listOf(Triple(110f, 70f, Pair(-55f, -10f)), Triple(90f, 60f, Pair(50f, -25f)), Triple(70f, 55f, Pair(20f, 50f))).forEachIndexed { i, (s0, ds, d) ->
                     val c by animateColorAsState(sug.getOrNull(i)?.let { Emotions.color(it.name) } ?: Greys[i], tween(1200), label = "c")
                     val size by animateDpAsState((s0 + k * ds).dp, tween(180), label = "s")
@@ -158,7 +172,9 @@ fun VoiceScreen(
                     Blob(c, size, listOf(6f, 7f, 5f)[i], Modifier.align(Alignment.Center).offset(((d.first + w(2 * i + 1)) * conv).dp, ((d.second + w(2 * i + 2)) * conv).dp), reverse = i == 1)
                 }
             }
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            }
+            }
+            Column(Modifier.testTag("voice-mic"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 T(when (mode) { "listening" -> "Нажми, когда закончишь"; "thinking" -> "Ищу чувства в словах"; else -> "Нажми и говори" }, ts(15f, 600, Mu.white(.62f)))
                 val listening = mode == "listening"
                 Box(

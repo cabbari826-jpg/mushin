@@ -410,6 +410,34 @@ class FeaturesTest {
         assertEquals(listOf("Радость" to 90, "Спокойствие" to 70), app.mushin.data.Insights.earlierToday(all, last).map { it.name to it.intensity })
         assertTrue(app.mushin.data.Insights.earlierToday(listOf(last), last).isEmpty())
     }
+    /** Any phone and font size, any state of the Whisper card: words, drops and microphone never overlap. */
+    @Test @org.robolectric.annotation.Config(sdk = [36], qualifiers = "w480dp-h1000dp-xhdpi") fun voiceScreenNeverOverlaps() {
+        rule.mainClock.autoAdvance = false
+        var c by androidx.compose.runtime.mutableStateOf(Triple(390 to 844, 1f, null as Pair<Float?, Boolean>?))
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, c.second)) {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.size(c.first.first.dp, c.first.second.dp)) {
+                    androidx.compose.runtime.key(c) { app.mushin.ui.screens.VoiceScreen("ru", app.mushin.data.Learned(), app.mushin.data.VoiceBase(), false, {}, {}, {}, {}, previewOffer = c.third) }
+                }
+            }
+        }
+        for (size in listOf(320 to 568, 360 to 640, 360 to 800, 390 to 844, 403 to 874, 412 to 960)) for (font in listOf(1f, 1.3f))
+            for (offer in listOf(null, Pair(null, false), Pair(.42f, false), Pair(null, true))) {
+                c = Triple(size, font, offer); step(900)
+                fun box(t: String) = rule.onNode(androidx.compose.ui.test.hasTestTag(t), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val drops = box("voice-drops"); val mic = box("voice-mic"); val top = box("voice-top")
+                assertTrue("$c: card $top over drops $drops", drops.isEmpty || top.bottom <= drops.top + 1)
+                assertTrue("$c: drops $drops over mic $mic", drops.bottom <= mic.top + 1 && top.bottom <= mic.top + 1)
+                if (font == 1f && size.second >= 844) assertTrue("$c: drops still visible", drops.height > 200)
+                if (font == 1f && size in listOf(360 to 640, 403 to 874)) rule.onRoot().captureRoboImage("build/shots/40-voice-${size.second}-${offer?.let { "${it.first}-${it.second}" } ?: "plain"}.png")
+            }
+    }
+    @Test @org.robolectric.annotation.Config(sdk = [36], qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.15f) fun homeSmallPhoneShot() = shot("41-now-small") {
+        val f = { n: String, i: Int -> app.mushin.data.Felt(n, i) }
+        app.mushin.ui.screens.NowScreen(app.mushin.data.Entry(1, System.currentTimeMillis(), "", listOf(f("Тревога", 80), f("Усталость", 40))), null, { _, _ -> }, {}, {}, {}, {},
+            praise = "Ты ведёшь дневник уже неделю. Это правда много.", earlier = listOf(f("Спокойствие", 90), f("Радость", 60)))
+    }
     @Test fun noteShot() = shot("31-note") { app.mushin.ui.screens.NoteScreen("После приёма", "Что сказал врач? Что изменилось в лечении? Когда следующий приём?", "", {}, {}, {}, {}) }
     @Test fun breathDoneShot() {
         rule.mainClock.autoAdvance = false
