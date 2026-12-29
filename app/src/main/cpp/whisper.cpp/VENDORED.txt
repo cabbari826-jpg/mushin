@@ -1,0 +1,1 @@
+whisper.cpp c331e9c, trimmed to the CPU backend

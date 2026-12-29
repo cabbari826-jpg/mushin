@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg"
+    android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:id="@+id/w_drops" android:layout_width="64dp" android:layout_height="64dp"
+            android:scaleType="fitCenter" android:importantForAccessibility="no" android:src="@drawable/widget_drops_preview"/>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/w_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Как ты сейчас?" android:textColor="#FFFFFFFF" android:textSize="17sp"
+                android:fontFamily="@font/manrope" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/w_sub" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" android:text="Пара слов, и капли покажут день" android:textColor="#B3FFFFFF"
+                android:textSize="13sp" android:fontFamily="@font/manrope" android:maxLines="2" android:ellipsize="end"/>
+            <TextView android:id="@+id/w_count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp" android:textColor="#66FFFFFF" android:textSize="11sp"
+                android:fontFamily="@font/manrope" android:maxLines="1"/>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:orientation="horizontal">
+        <TextView android:id="@+id/w_write" style="@style/WidgetButton" android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_btn" android:text="Написать"/>
+        <TextView android:id="@+id/w_voice" style="@style/WidgetButton" android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_btn" android:text="Сказать"/>
+        <TextView android:id="@+id/w_sos" style="@style/WidgetButton"
+            android:background="@drawable/widget_btn_sos" android:text="Мне плохо" android:textColor="#FFFF8A80"/>
+    </LinearLayout>
+</LinearLayout>

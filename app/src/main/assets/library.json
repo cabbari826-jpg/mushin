@@ -1,0 +1,443 @@
+{
+ "version": 1,
+ "articles": [
+  {
+   "id": "panic",
+   "title": "Паническая атака: что происходит и как переждать волну",
+   "tag": "Тревога",
+   "minutes": 5,
+   "color": "#D45FE0",
+   "feelings": [
+    "Тревога",
+    "Страх",
+    "Напряжение"
+   ],
+   "body": [
+    "Паническая атака похожа на тревогу, выкрученную на максимум: сердце колотится, не хватает воздуха, кружится голова, кажется, что сейчас случится что-то страшное. Это очень неприятно, но сама атака не опасна и проходит, обычно за 5–20 минут.",
+    "Тело в этот момент включает систему тревоги, как будто рядом настоящая угроза. Учащённое дыхание, жар, дрожь и покалывание в руках — части этой реакции, а не признаки болезни сердца или сумасшествия.",
+    "Пытаться остановить атаку силой обычно не получается: борьба добавляет напряжения. Лучше переждать волну: сказать себе «это паника, она пройдёт», дышать медленнее, с длинным выдохом, и смотреть на что-то вокруг.",
+    "После атаки хочется избегать мест и ситуаций, где она случилась. Избегание даёт облегчение сразу, но со временем сужает жизнь. Возвращаться в такие места лучше маленькими шагами.",
+    "Если атаки повторяются, мешают жить или ты начинаешь бояться самих атак, расскажи об этом врачу. С паникой хорошо работают психотерапия и, при необходимости, лечение. А впервые появившуюся боль в груди или одышку стоит проверить у врача."
+   ],
+   "tryToday": "Если накроет, открой «Мне плохо» и подыши с каплей. Потом запиши, что было до атаки.",
+   "sources": [
+    {
+     "site": "NHS",
+     "page": "Panic disorder",
+     "url": "https://www.nhs.uk/mental-health/conditions/panic-disorder/"
+    },
+    {
+     "site": "Centre for Clinical Interventions",
+     "page": "Panic: пособия",
+     "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Panic"
+    }
+   ],
+   "en": {
+    "title": "A panic attack: what happens and how to ride the wave",
+    "tag": "Anxiety",
+    "body": [
+     "A panic attack is like anxiety turned all the way up: a pounding heart, short breath, dizziness, a feeling that something terrible is about to happen. It is very unpleasant, but the attack itself is not dangerous and it passes, usually within 5–20 minutes.",
+     "In that moment the body switches on its alarm system as if a real threat were near. Fast breathing, heat, shaking and tingling hands are parts of that reaction, not signs of heart disease or of going mad.",
+     "Trying to force the attack to stop rarely works: the fight adds tension. It helps more to wait the wave out: tell yourself «this is panic, it will pass», breathe slower with a long out-breath, and look at things around you.",
+     "After an attack it is tempting to avoid the places where it happened. Avoiding brings relief at once but narrows life over time. Going back in small steps works better.",
+     "If attacks keep coming, get in the way of life, or you start fearing the attacks themselves, tell a doctor. Therapy and, when needed, treatment work well for panic. And chest pain or breathlessness that is new is worth checking with a doctor."
+    ],
+    "tryToday": "If it hits, open «I feel bad» and breathe with the drop. Afterwards, write down what came just before."
+   }
+  },
+  {
+   "id": "selfkind",
+   "title": "Как говорить с собой мягче",
+   "tag": "Самоотношение",
+   "minutes": 5,
+   "color": "#F59A49",
+   "feelings": [
+    "Грусть",
+    "Обида",
+    "Пустота"
+   ],
+   "body": [
+    "Многие говорят с собой так, как никогда не заговорили бы с другом: «опять облажался», «со мной что-то не так». Кажется, что строгость мотивирует. На деле она чаще добавляет стыда и отнимает силы.",
+    "Мягкость к себе не значит оправдывать всё подряд. Это способ замечать ошибку и при этом не нападать на себя: «да, вышло плохо, и мне от этого тяжело».",
+    "Простой приём: когда внутри звучит резкая фраза, спроси, что бы ты сказал близкому человеку в той же ситуации. Скорее всего, это будут другие слова. Попробуй сказать их себе.",
+    "Ещё одна опора: напомнить себе, что трудности бывают у всех. Ощущение «только я такой» усиливает боль, а мысль «так бывает у людей» её немного смягчает.",
+    "Если внутренний критик звучит почти постоянно и не даёт жить, это стоит обсудить с психотерапевтом. С этим можно работать."
+   ],
+   "tryToday": "Найди сегодня одну резкую мысль о себе и перепиши её так, как сказал бы другу.",
+   "sources": [
+    {
+     "site": "Centre for Clinical Interventions",
+     "page": "Self-Compassion: пособия",
+     "url": "https://www.cci.health.wa.gov.au/Resources/Looking-After-Yourself/Self-Compassion"
+    }
+   ],
+   "en": {
+    "title": "How to talk to yourself more kindly",
+    "tag": "Self-view",
+    "body": [
+     "Many people talk to themselves in a way they would never talk to a friend: «messed up again», «something is wrong with me». Harshness seems to motivate. In practice it more often adds shame and drains energy.",
+     "Being kind to yourself does not mean excusing everything. It is a way to notice a mistake without attacking yourself: «yes, it went badly, and that is hard for me».",
+     "A simple move: when a harsh phrase sounds inside, ask what you would tell someone close in the same situation. The words will probably be different. Try saying them to yourself.",
+     "Another support: remind yourself that everyone has hard times. «It's only me» makes the pain sharper, while «this happens to people» softens it a little.",
+     "If the inner critic sounds almost all the time and gets in the way of living, it is worth bringing to a therapist. It can be worked on."
+    ],
+    "tryToday": "Find one harsh thought about yourself today and rewrite it the way you would say it to a friend."
+   }
+  },
+  {
+   "id": "lonely",
+   "title": "Одиночество: когда вокруг люди, а легче не становится",
+   "tag": "Общение",
+   "minutes": 5,
+   "color": "#8A6FF0",
+   "feelings": [
+    "Одиночество",
+    "Грусть",
+    "Пустота"
+   ],
+   "body": [
+    "Одиночество не всегда про то, сколько людей рядом. Можно быть среди знакомых и чувствовать себя отдельно. Это чувство говорит о нехватке близости, а не о том, что с тобой что-то не так.",
+    "Когда одиноко, мозг становится настороже: чужие слова кажутся холоднее, а отказ больнее. Из-за этого хочется закрыться ещё сильнее, и круг замыкается.",
+    "Разорвать его помогают маленькие шаги, а не большие решения: написать одному человеку, ответить на сообщение, сходить туда, где люди заняты общим делом — спорт, кружок, волонтёрство.",
+    "Полезно разделять «я один сейчас» и «я всегда буду один». Первое — факт сегодняшнего вечера, второе — прогноз, который делает грусть.",
+    "Если одиночество тянется долго и с ним приходят мысли, что ты никому не нужен, расскажи об этом кому-то, кому доверяешь, или специалисту."
+   ],
+   "tryToday": "Напиши сегодня одному человеку, без повода. Хватит одного предложения.",
+   "sources": [
+    {
+     "site": "NHS · Every Mind Matters",
+     "page": "Loneliness",
+     "url": "https://www.nhs.uk/every-mind-matters/lifes-challenges/loneliness/"
+    }
+   ],
+   "en": {
+    "title": "Loneliness: when people are around and it doesn't get easier",
+    "tag": "Connection",
+    "body": [
+     "Loneliness is not always about how many people are near. You can be among friends and still feel apart. The feeling speaks of missing closeness, not of something being wrong with you.",
+     "When you are lonely, the brain goes on alert: other people's words seem colder and refusals hurt more. That makes you want to close off even more, and the circle shuts.",
+     "Small steps break it better than big decisions: message one person, answer a message, go where people share an activity — sport, a club, volunteering.",
+     "It helps to tell «I am alone right now» from «I will always be alone». The first is a fact about tonight, the second is a forecast made by sadness.",
+     "If loneliness drags on and brings thoughts that nobody needs you, tell someone you trust or a specialist."
+    ],
+    "tryToday": "Message one person today, for no reason. One sentence is enough."
+   }
+  },
+  {
+   "id": "stress",
+   "title": "Стресс: как снизить нагрузку, когда всё навалилось",
+   "tag": "Нагрузка",
+   "minutes": 5,
+   "color": "#F5D849",
+   "feelings": [
+    "Напряжение",
+    "Усталость",
+    "Раздражение"
+   ],
+   "body": [
+    "Стресс — это реакция на нагрузку, которая кажется больше, чем сил. Короткий стресс помогает собраться. Долгий выматывает: портится сон, сложнее думать, чаще раздражаешься.",
+    "Когда навалилось всё сразу, первый шаг — выписать дела из головы на бумагу. Пока они крутятся в мыслях, кажется, что их бесконечно много.",
+    "Дальше выбери одно, что можно сделать сегодня, и одно, что можно отложить или отдать. Решать всё одновременно — верный путь к ступору.",
+    "Телу тоже нужна разгрузка: короткая прогулка, медленное дыхание, еда вовремя. Это не роскошь, а то, что возвращает способность думать.",
+    "Если стресс держится неделями, мешает спать и работать, или ты замечаешь, что справляешься с ним алкоголем, поговори с врачом."
+   ],
+   "tryToday": "Выпиши всё, что давит, и отметь одно дело, которое сегодня можно не делать.",
+   "sources": [
+    {
+     "site": "NHS · Every Mind Matters",
+     "page": "Stress",
+     "url": "https://www.nhs.uk/every-mind-matters/mental-health-issues/stress/"
+    },
+    {
+     "site": "NHS",
+     "page": "Tips to reduce stress",
+     "url": "https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/tips-to-reduce-stress/"
+    }
+   ],
+   "en": {
+    "title": "Stress: how to lighten the load when everything piles up",
+    "tag": "Load",
+    "body": [
+     "Stress is a reaction to a load that seems bigger than your strength. Short stress helps you focus. Long stress wears you out: sleep gets worse, thinking gets harder, you snap more often.",
+     "When everything piles up at once, the first step is to move the tasks out of your head onto paper. While they spin in your thoughts they seem endless.",
+     "Then pick one thing you can do today and one you can put off or hand over. Trying to solve everything at once leads straight to freezing.",
+     "The body needs relief too: a short walk, slow breathing, eating on time. That is not a luxury, it is what brings back the ability to think.",
+     "If stress lasts for weeks, gets in the way of sleep and work, or you notice you cope with it through alcohol, talk to a doctor."
+    ],
+    "tryToday": "Write down everything that weighs on you and mark one task you can skip today."
+   }
+  },
+  {
+   "id": "move",
+   "title": "Движение и настроение",
+   "tag": "Энергия",
+   "minutes": 4,
+   "color": "#33D17A",
+   "feelings": [
+    "Апатия",
+    "Грусть",
+    "Усталость"
+   ],
+   "body": [
+    "При плохом настроении меньше всего хочется двигаться. Но именно движение — один из самых проверенных способов немного поднять настроение и снизить тревогу.",
+    "Не нужен спортзал и рекорды. Считается любая активность: пройтись до магазина пешком, потанцевать под одну песню, сделать растяжку.",
+    "Начинать лучше с того, что кажется почти смешно маленьким: пять минут. Цель не «заняться спортом», а сдвинуть день с мёртвой точки.",
+    "Удобно привязать движение к тому, что уже есть в дне: после завтрака, по дороге с работы. Тогда не нужно каждый раз уговаривать себя.",
+    "Если есть болезни сердца, суставов или ты принимаешь лечение, которое влияет на давление и пульс, обсуди нагрузку с врачом."
+   ],
+   "tryToday": "Пять минут движения сегодня. Потом отметь в записи, как ты себя чувствуешь.",
+   "sources": [
+    {
+     "site": "NHS",
+     "page": "Exercise for depression",
+     "url": "https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/exercise-for-depression/"
+    }
+   ],
+   "en": {
+    "title": "Movement and mood",
+    "tag": "Energy",
+    "body": [
+     "When your mood is low, moving is the last thing you want. Yet movement is one of the best-tested ways to lift mood a little and ease anxiety.",
+     "No gym or records needed. Any activity counts: walking to the shop, dancing to one song, a stretch.",
+     "Start with something almost laughably small: five minutes. The aim is not «to do sport», it is to get the day off dead centre.",
+     "It helps to tie movement to something already in your day: after breakfast, on the way home. Then you don't have to talk yourself into it each time.",
+     "If you have heart or joint problems, or take treatment that affects blood pressure and pulse, discuss the load with a doctor."
+    ],
+    "tryToday": "Five minutes of movement today. Then note in an entry how you feel."
+   }
+  },
+  {
+   "id": "anger",
+   "title": "Раздражение и злость: что с ними делать",
+   "tag": "Злость",
+   "minutes": 5,
+   "color": "#F55549",
+   "feelings": [
+    "Злость",
+    "Раздражение",
+    "Напряжение"
+   ],
+   "body": [
+    "Злость — нормальное чувство. Она сообщает, что что-то важное задели: границы, справедливость, усталость. Проблема не в самой злости, а в том, что мы с ней делаем.",
+    "Раздражительность часто растёт из недосыпа, голода, боли и накопленного напряжения. Если раздражает всё подряд, стоит сначала проверить эти простые вещи.",
+    "Когда закипаешь, помогает пауза: выйти из комнаты, подышать с длинным выдохом, отложить ответ. Решения, принятые на пике злости, часто потом приходится разгребать.",
+    "Потом, когда остынешь, полезно назвать, что именно задело, и сказать об этом прямо: «мне неприятно, когда…». Это работает лучше, чем копить или взрываться.",
+    "Если злость часто выходит из-под контроля, пугает тебя или близких, или доходит до того, что хочется навредить, обратись за помощью к специалисту."
+   ],
+   "tryToday": "В следующий раз, когда закипишь, отметь в записи, что было до этого: сон, голод, усталость.",
+   "sources": [
+    {
+     "site": "NHS",
+     "page": "Anger",
+     "url": "https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/anger/"
+    }
+   ],
+   "en": {
+    "title": "Irritation and anger: what to do with them",
+    "tag": "Anger",
+    "body": [
+     "Anger is a normal feeling. It reports that something important was touched: boundaries, fairness, tiredness. The problem is not anger itself but what we do with it.",
+     "Irritability often grows from lack of sleep, hunger, pain and built-up tension. If everything irritates you, check these simple things first.",
+     "When you are boiling over, a pause helps: leave the room, breathe with a long out-breath, put off the reply. Decisions made at the peak of anger often need cleaning up later.",
+     "Later, once you cool down, it helps to name what exactly hurt and say it directly: «I don't like it when…». That works better than bottling up or exploding.",
+     "If anger often gets out of control, scares you or people close to you, or reaches the point of wanting to hurt someone, seek help from a specialist."
+    ],
+    "tryToday": "Next time you boil over, note in an entry what came before: sleep, hunger, tiredness."
+   }
+  },
+  {
+   "id": "burnout",
+   "title": "Выгорание: когда работа выжимает досуха",
+   "tag": "Энергия",
+   "minutes": 5,
+   "color": "#82BAF1",
+   "feelings": [
+    "Усталость",
+    "Пустота",
+    "Апатия"
+   ],
+   "body": [
+    "Выгорание описывают как следствие долгого рабочего стресса, с которым не удалось справиться. Его признаки: истощение, отстранённость и цинизм к работе, ощущение, что делаешь всё хуже.",
+    "Выгорание не лечится одними выходными. Если после отпуска через неделю всё возвращается, дело не в отдыхе, а в том, как устроена нагрузка.",
+    "Помогает разобрать, что именно выжимает: объём, отсутствие контроля, несправедливость, конфликт ценностей. От этого зависит, что можно поменять.",
+    "Даже маленькие изменения считаются: чёткое время окончания работы, один день без рабочих чатов, разговор с руководителем о нагрузке.",
+    "Выгорание похоже на депрессию, и они могут идти вместе. Если пустота и усталость не уходят и за пределами работы, расскажи об этом врачу."
+   ],
+   "tryToday": "Отметь сегодня, в какой момент работы силы уходят быстрее всего.",
+   "sources": [
+    {
+     "site": "ВОЗ",
+     "page": "Burn-out an occupational phenomenon",
+     "url": "https://www.who.int/news/item/28-05-2019-burn-out-an-occupational-phenomenon-international-classification-of-diseases"
+    }
+   ],
+   "en": {
+    "title": "Burnout: when work wrings you dry",
+    "tag": "Energy",
+    "body": [
+     "Burnout is described as the result of long work stress that has not been managed. Its signs: exhaustion, distance and cynicism about work, a feeling that you do things worse.",
+     "Burnout is not cured by weekends alone. If a week after a holiday everything is back, the problem is not rest but how the load is set up.",
+     "It helps to sort out what exactly drains you: volume, lack of control, unfairness, a clash of values. That decides what can be changed.",
+     "Even small changes count: a clear end to the work day, one day without work chats, a talk with your manager about the load.",
+     "Burnout looks like depression, and the two can come together. If emptiness and tiredness stay outside work too, tell a doctor."
+    ],
+    "tryToday": "Note today at which moment of work your energy goes fastest."
+   }
+  }
+ ],
+ "quotes": [
+  {
+   "text": "Не то, что происходит с нами, а то, как мы это воспринимаем, тревожит нас",
+   "author": "Эпиктет",
+   "book": "Энхиридион",
+   "color": "#F5D849",
+   "en": {
+    "text": "It is not what happens to us that troubles us, but our judgements about it",
+    "author": "Epictetus",
+    "book": "Enchiridion"
+   }
+  },
+  {
+   "text": "Вселенная — изменение, жизнь — то, что мы о ней думаем",
+   "author": "Марк Аврелий",
+   "book": "Наедине с собой",
+   "color": "#5FA6ED",
+   "en": {
+    "text": "The universe is change; our life is what our thoughts make it",
+    "author": "Marcus Aurelius",
+    "book": "Meditations"
+   }
+  },
+  {
+   "text": "Путь в тысячу ли начинается с первого шага",
+   "author": "Лао-цзы",
+   "book": "Дао дэ цзин",
+   "color": "#33D17A",
+   "en": {
+    "text": "A journey of a thousand miles begins with a single step",
+    "author": "Lao Tzu",
+    "book": "Tao Te Ching"
+   }
+  },
+  {
+   "text": "Ты — небо. Всё остальное — просто погода",
+   "author": "Пема Чодрон",
+   "book": "",
+   "color": "#82BAF1",
+   "en": {
+    "text": "You are the sky. Everything else is just the weather",
+    "author": "Pema Chödrön",
+    "book": ""
+   }
+  },
+  {
+   "text": "Чувства приходят и уходят, как облака в ветреном небе. Осознанное дыхание — мой якорь",
+   "author": "Тит Нат Хан",
+   "book": "",
+   "color": "#F59A49",
+   "en": {
+    "text": "Feelings come and go like clouds in a windy sky. Conscious breathing is my anchor",
+    "author": "Thich Nhat Hanh",
+    "book": ""
+   }
+  }
+ ],
+ "exercises": [
+  {
+   "id": "box",
+   "title": "Квадратное дыхание",
+   "meta": "2 минуты · когда трудно успокоиться",
+   "color": "#5FA6ED",
+   "steps": [
+    "Сядь удобно и выдохни до конца.",
+    "Вдох на четыре счёта.",
+    "Задержка на четыре счёта.",
+    "Выдох на четыре счёта.",
+    "Задержка на четыре счёта. Повтори 4–6 кругов. Если задерживать дыхание неприятно, просто дыши с длинным выдохом."
+   ],
+   "en": {
+    "title": "Box breathing",
+    "meta": "2 minutes · when it's hard to calm down",
+    "steps": [
+     "Sit comfortably and breathe all the way out.",
+     "Breathe in for a count of four.",
+     "Hold for four.",
+     "Breathe out for four.",
+     "Hold for four. Repeat 4–6 rounds. If holding your breath feels bad, just breathe with a long out-breath."
+    ]
+   }
+  },
+  {
+   "id": "muscles",
+   "title": "Напрячь и отпустить",
+   "meta": "7 минут · когда тело зажато",
+   "color": "#33D17A",
+   "steps": [
+    "Сядь или ляг. Начни с кистей: сожми кулаки на 5 секунд, заметь напряжение.",
+    "Отпусти и 10 секунд замечай, как уходит напряжение.",
+    "Так же по очереди: плечи к ушам, лицо (зажмуриться), живот, ступни.",
+    "Напрягай не до боли, примерно наполовину.",
+    "В конце пару раз медленно вдохни и выдохни и заметь, где тело стало мягче."
+   ],
+   "en": {
+    "title": "Tense and release",
+    "meta": "7 minutes · when the body is tight",
+    "steps": [
+     "Sit or lie down. Start with your hands: make fists for 5 seconds and notice the tension.",
+     "Let go and for 10 seconds notice the tension leaving.",
+     "Do the same in turn: shoulders up to your ears, face (squeeze your eyes shut), belly, feet.",
+     "Tense only about halfway, never to pain.",
+     "At the end breathe in and out slowly a couple of times and notice where the body got softer."
+    ]
+   }
+  },
+  {
+   "id": "small",
+   "title": "Одно маленькое приятное дело",
+   "meta": "5 минут · когда ничего не хочется",
+   "color": "#F59A49",
+   "steps": [
+    "Вспомни, что раньше хоть немного радовало: музыка, чай, душ, улица, животное.",
+    "Выбери самое маленькое и простое из этого.",
+    "Сделай это в течение часа, даже если не хочется. Желание часто приходит после действия, а не до.",
+    "Заметь, изменилось ли что-то хоть на чуть-чуть.",
+    "Отметь это в записи. Через неделю будет видно, что помогает лучше."
+   ],
+   "en": {
+    "title": "One small pleasant thing",
+    "meta": "5 minutes · when nothing feels worth it",
+    "steps": [
+     "Recall what used to bring even a little joy: music, tea, a shower, being outside, an animal.",
+     "Pick the smallest and simplest of these.",
+     "Do it within the hour, even if you don't feel like it. Wanting often comes after acting, not before.",
+     "Notice whether anything changed even slightly.",
+     "Note it in an entry. In a week you'll see what helps best."
+    ]
+   }
+  },
+  {
+   "id": "kind",
+   "title": "Слова для друга",
+   "meta": "5 минут · когда грызёшь себя",
+   "color": "#D45FE0",
+   "steps": [
+    "Запиши, что ты сейчас говоришь себе. Слово в слово.",
+    "Представь, что это случилось с близким другом.",
+    "Напиши, что бы ты сказал ему.",
+    "Перечитай это, обращаясь к себе.",
+    "Оставь одну фразу из этого и вернись к ней вечером."
+   ],
+   "en": {
+    "title": "Words for a friend",
+    "meta": "5 minutes · when you're eating yourself up",
+    "steps": [
+     "Write down what you are telling yourself right now. Word for word.",
+     "Imagine this happened to a close friend.",
+     "Write what you would tell them.",
+     "Read it again, as said to yourself.",
+     "Keep one sentence from it and come back to it in the evening."
+    ]
+   }
+  }
+ ]
+}

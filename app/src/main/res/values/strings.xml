@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Капли сегодняшнего дня и быстрый вход: написать, сказать, «Мне плохо»</string>
+    <string name="widget_slimes_desc">Слаймы сегодняшнего настроения</string>
+    <string name="widget_big_desc">Подробно: сегодня, неделя цветами, дни с дневником</string>
+</resources>

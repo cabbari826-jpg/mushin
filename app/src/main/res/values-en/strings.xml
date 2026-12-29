@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_desc">Today\'s drops and a quick way in: write, speak, “I feel bad”</string>
+    <string name="widget_slimes_desc">Today\'s mood slimes</string>
+    <string name="widget_big_desc">In detail: today, the week in colours, days with the diary</string>
+</resources>
