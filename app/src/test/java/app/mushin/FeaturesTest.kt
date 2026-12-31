@@ -521,6 +521,11 @@ class FeaturesTest {
         val t = System.currentTimeMillis()
         shot("55-signals") { app.mushin.ui.screens.SignalsScreen(app.mushin.data.Signals.report((1..9).map { app.mushin.data.Entry(it.toLong(), t - it * 86400000L, if (it < 6) "нет сил, грустно" else "обычный день", listOf(app.mushin.data.Felt("Усталость", 50))) }, emptySet()), {}, {}, {}, {}, {}) }
     }
+    @Test fun patternsShot() {
+        val t = System.currentTimeMillis()
+        val es = listOf("Дедлайн по проекту, думал об этом весь день" to 80, "Сходил в зал, стало легче" to 30, "Опять дедлайн, листаю ленту" to 75).mapIndexed { i, (x, v) -> app.mushin.data.Entry(i + 1L, t - (100 - i * 20) * 3600000L, x, listOf(app.mushin.data.Felt("Напряжение", v))) }
+        shot("56-patterns") { app.mushin.ui.screens.MeScreen(Profile(name = "J"), es.size, app.mushin.data.Patterns.find(es, emptyList()), emptyList(), emptySet(), {}, {}, {}, {}, {}, {}) }
+    }
     @Test fun licensesShot() = shot("43-licenses") { app.mushin.ui.screens.LicensesScreen {} }
     @Test fun everyLicenceTextIsShipped() {
         val c = app.mushin.ui.screens.Credits.run { speech + fonts + libraries }

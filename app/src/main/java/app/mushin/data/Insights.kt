@@ -46,6 +46,8 @@ object Insights {
     fun title(e: Entry): String =
         e.felt.sortedByDescending { it.intensity }.joinToString(", ") { it.name.lowercase(ru) }.replaceFirstChar { it.titlecase(ru) }.ifEmpty { "Запись" }
 
+    /** «18 дек» */
+    fun shortDay(e: Entry): String = day(e).let { I18n.tr("${it.dayOfMonth} ${monthGen(it.monthValue).take(3)}") }
     fun whenLabel(e: Entry, withTime: Boolean = true): String {
         val z = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
         val d = z.toLocalDate(); val today = LocalDate.now()

@@ -38,4 +38,44 @@ class PatternsTest {
     @Test fun nothingFromOneMention() {
         assertTrue(Patterns.find(listOf(e(1, 5, "На работе завал", "Напряжение" to 60)), emptyList()).isEmpty())
     }
+
+    private fun helped(vararg t: String, title: String = "Завал на работе") = Patterns.find(t.mapIndexed { i, x -> e(i + 1L, 200L - i * 30, x, "Напряжение" to 60) }, emptyList()).firstOrNull { it.title == title }
+    private val busy = "Опять дедлайн."
+
+    /** «сказал» is not «зал», «воодушевлён» is not «душ», «долго» is not «долг», «испортил» is not «спорт». */
+    @Test fun partsOfOtherWordsAreNotFound() {
+        val p = helped("$busy Она сказала, что всё нормально, стало легче", "$busy Он сказал мне то же, легче. Долго думал, воодушевлён, испортил ужин")!!
+        assertFalse(p.helped, p.seen[3]); assertEquals(null, p.from[3])
+        assertEquals(null, helped("День длился долго", "Долго ждал автобус", title = "Деньги"))
+        assertEquals(null, helped("На работе спокойно", "На работе был праздник"))
+    }
+
+    @Test fun realHelpIsFoundWithItsWords() {
+        val p = helped("$busy Сходил в зал, стало легче", "$busy Был в зале. Отпустило")!!
+        assertEquals("Спорт", p.helped); assertTrue(p.said); assertTrue(p.from[3], "в зале" in p.from[3]!!)
+        assertEquals("Душ или ванна", helped(busy, "$busy Принял душ, полегчало")!!.helped)
+    }
+
+    @Test fun deniedPlannedAndOthersDoNotCount() {
+        for (x in listOf("Не ходил в зал, стало легче от чая", "Завтра пойду в зал, станет легче", "Хочу на прогулку, тогда будет легче", "Был в зале, но легче не стало", "Утром был в зале. Потом работал. Потом ел суп. Мама позвонила, стало легче"))
+            assertFalse(x, helped(busy, "$busy $x")!!.seen[3])
+    }
+
+    /** A lighter mood later is only «после этого», and never goes to the doctor or the month story as help. */
+    @Test fun lighterMoodIsNotProof() {
+        val es = listOf(e(1, 100, busy, "Тревога" to 80), e(2, 90, "Гулял по парку", "Радость" to 40), e(3, 50, busy, "Тревога" to 80))
+        val p = Patterns.find(es, emptyList()).single()
+        assertEquals("Прогулка", p.helped); assertTrue(p.seen[3]); assertFalse(p.said)
+    }
+
+    @Test fun doctorGetsOnlyWhatWasWritten() {
+        val es = listOf(e(1, 100, busy, "Тревога" to 80), e(2, 50, busy, "Тревога" to 80))
+        val r = Report.text(Profile(name = "J"), es, emptyList(), emptyList(), 14)
+        assertTrue(r, "Завал на работе: 2" in r); assertFalse(r, "Я не успею" in r || "Список дел" in r || "Сижу допоздна" in r)
+    }
+
+    @Test fun shortNightsInWords() {
+        assertEquals(null, helped("Спал часов десять", "Спал часов девять", title = "Короткий сон"))
+        assertTrue(helped("Спал часа четыре", "Спал часов пять", title = "Короткий сон") != null)
+    }
 }

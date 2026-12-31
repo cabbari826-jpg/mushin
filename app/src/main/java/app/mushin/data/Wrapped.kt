@@ -139,7 +139,7 @@ object Wrapped {
 
         // what helped: chains with a «helped» step seen in the user's own entries
         val upTo = all.filter { !Insights.day(it).isAfter(month.atEndOfMonth()) }
-        val pats = Patterns.find(upTo, sleep.filter { !java.time.LocalDate.parse(it.day).isAfter(month.atEndOfMonth()) }, month.atDay(1).minusDays(1)).filter { it.seen[3] }
+        val pats = Patterns.find(upTo, sleep.filter { !java.time.LocalDate.parse(it.day).isAfter(month.atEndOfMonth()) }, month.atDay(1).minusDays(1)).filter { it.seen[3] && it.said }
         val helps = pats.distinctBy { it.helped }.take(3).map { Triple(it.times, it.helped, "Когда: ${it.trigger.lowercase().replaceFirstChar { c -> c }}") }
 
         val taken = collection.filter { it.month != month.toString() }.map { it.name }

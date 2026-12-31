@@ -120,15 +120,16 @@ fun MeScreen(
                                 }
                                 Column(Modifier.padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     val guess = !p.seen[j]
-                                    T((if (guess && j == 3) "Можно попробовать" else k).uppercase(), ts(12f, 700, c, letterPx = 1f))
-                                    T(if (isOpen) vals[j] + (if (guess && j in 1..2) " (обычно так)" else "") else vals[j] + " → …", ts(15f, 400, if (guess) Mu.white(.7f) else Mu.White, lineHeight = 1.4f))
+                                    T((if (guess && j == 3) "Можно попробовать" else if (j == 3 && !p.said) "После этого было легче" else k).uppercase(), ts(12f, 700, c, letterPx = 1f))
+                                    T(if (isOpen) vals[j] + (if (guess && j in 1..2) " (так часто бывает у людей)" else "") else vals[j] + " → …", ts(15f, 400, if (guess) Mu.white(.7f) else Mu.White, lineHeight = 1.4f))
+                                    if (isOpen) p.from[j]?.let { T(it, ts(13f, 400, Mu.white(.55f), lineHeight = 1.4f), raw = true) }
                                 }
                             }
                         }
                     }
                 }
             }
-            T("Цепочки собираются из твоих записей со временем. Можно поправить любой шаг.", ts(12f, 400, Mu.white(.55f), lineHeight = 1.5f), Modifier.padding(horizontal = 8.dp))
+            T("Цепочки собираются из слов в твоих записях за месяц. Под найденным шагом видно, из какой он записи. Остальное: общие подсказки, не про тебя лично.", ts(12f, 400, Mu.white(.55f), lineHeight = 1.5f), Modifier.padding(horizontal = 8.dp))
 
             if (shown > 0) {
             T("ЛЕКАРСТВА", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))

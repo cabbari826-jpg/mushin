@@ -43,8 +43,12 @@ object Report {
             }
             val pats = Patterns.find(entries, sleep, since)
             if (pats.isNotEmpty()) {
-                appendLine(); appendLine(I18n.tr("Повторяющиеся цепочки:"))
-                pats.forEach { appendLine(I18n.tr("• ${it.title}: ${it.times} раз (${it.trigger} → ${it.thought} → ${it.action}; помогает: ${it.helped})")) }
+                appendLine(); appendLine(I18n.tr("Повторяющиеся темы, сколько раз:"))
+                // only what the entries really say: typical steps are hints for the user, not facts for the doctor
+                pats.forEach { p ->
+                    val own = listOfNotNull(("Мысль" to p.thought).takeIf { p.seen[1] }, ("Что делаю" to p.action).takeIf { p.seen[2] }, ("Что помогло" to p.helped).takeIf { p.seen[3] && p.said })
+                    appendLine("• " + I18n.tr(p.title) + ": " + p.times + (if (own.isEmpty()) "" else " (" + own.joinToString("; ") { (k, v) -> I18n.tr(k).lowercase() + ": " + I18n.tr(v) } + ")"))
+                }
             }
             appendLine(); appendLine(I18n.tr("Записи:"))
             es.sortedBy { it.at }.forEach { e -> appendLine(I18n.tr("— ${Insights.whenLabel(e, false)} ${Insights.title(e)}") + if (e.text.isNotBlank()) ": ${e.text}" else "") }
