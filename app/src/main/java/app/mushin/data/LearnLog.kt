@@ -94,14 +94,14 @@ object LearnLog {
         }
 
         appendLine(); appendLine("== 3. ЧТО ПРИЛОЖЕНИЕ ЗАПОМНИЛО ==")
-        val strong = l.links.flatMap { (w, m) -> m.filterValues { it >= 2 }.map { Triple(w, it.key, it.value) } }.sortedByDescending { it.third }
-        appendLine("Слова, ставшие правилами (2 подтверждения и больше): ${strong.size}")
+        val strong = l.links.flatMap { (w, m) -> m.filter { l.taught(w, it.key, it.value) }.map { Triple(w, it.key, it.value) } }.sortedByDescending { it.third }
+        appendLine("Слова, ставшие правилами: ${strong.size}")
         strong.forEach { (w, e, n) -> appendLine("  $w -> $e ($n)") }
-        val young = l.links.flatMap { (w, m) -> m.filterValues { it == 1 }.map { w to it.key } }
-        appendLine("Слова с одним подтверждением, ещё не действуют: ${young.size}")
+        val young = l.links.flatMap { (w, m) -> m.filter { Common.linkable(w) && !l.taught(w, it.key, it.value) }.map { w to it.key } }
+        appendLine("Слова-кандидаты, ещё не действуют: ${young.size}")
         young.groupBy({ it.second }, { it.first }).forEach { (e, w) -> appendLine("  $e: ${w.joinToString(", ")}") }
-        appendLine("Больше не подсказывать: ${l.blocked.size}")
-        l.blocked.sorted().forEach { appendLine("  " + it.replace("|", " -> ")) }
+        appendLine("Слова, которые ты снимал (одно снятие: бледная капля с вопросом, два: молчит, оставленная капля снимает одно)")
+        (l.blocked + l.rejected.keys).filter { Detector.isRule(it) || it.substringBeforeLast('|') in l.links }.sorted().forEach { appendLine("  ${it.replace("|", " -> ")}: " + when (l.strikes(it)) { 0 -> "прощено, подсказывает"; 1 -> "с вопросом"; else -> "молчит" }) }
         appendLine("Подтверждённые слова словаря: " + l.confirmed.entries.sortedByDescending { it.value }.joinToString(", ") { it.key.replace("|", " -> ") + " (${it.value})" }.ifEmpty { "нет" })
         appendLine("Поправка силы: " + l.bias.entries.joinToString(", ") { "${it.key} ${if (it.value > 0) "+" else ""}${it.value.toInt()} (${l.biasN[it.key] ?: 0})" }.ifEmpty { "нет" })
         appendLine(); appendLine("Личная модель, чувство за чувством (слово: сколько раз вместе с чувством / сколько раз всего)")

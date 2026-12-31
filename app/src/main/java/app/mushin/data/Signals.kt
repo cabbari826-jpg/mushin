@@ -126,12 +126,18 @@ object Signals {
                     var end = i + st.length
                     while (end < t.length && t[end].isLetter()) end++
                     val a = ws.indexOfFirst { i in it.range }; val b = ws.indexOfFirst { end - 1 in it.range }
-                    if (!sure || a < 0 || b < a || Polarity.presence(ws, a..b) == Polarity.Presence.PRESENT && Whose.owner(ws, a..b) == Whose.Owner.MINE) return i until end
+                    if (!sure || a < 0 || b < a || Polarity.presence(ws, a..b) == Polarity.Presence.PRESENT && Whose.owner(ws, a..b) == Whose.Owner.MINE) if (!(sure && (st == "нет сил" || st == "сил нет") && patience(t, end))) return i until end
                 }
                 i = t.indexOf(st, i + 1)
             }
         }
         return null
+    }
+
+    /** «нет сил терпеть», «нет сил больше это слушать»: about patience with something, not about energy. */
+    private fun patience(t: String, end: Int): Boolean {
+        val next = t.substring(end).split(Regex("[.,;:!?()\\n]"), 2)[0].split(' ').filter { it.isNotBlank() }.take(3)
+        return next.any { w -> listOf("терпеть", "выносить", "выдержать", "выдерживать", "слушать", "слышать", "ждать", "спорить", "доказывать", "смотреть", "видеть").any { w == it } }
     }
 
     private fun score(es: List<Entry>, dismissed: Set<String>): Float {

@@ -2,6 +2,8 @@ package app.mushin.ui
 
 import kotlinx.coroutines.flow.flatMapLatest
 import app.mushin.data.PlainNote
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import app.mushin.Launch
 import app.mushin.Lock
 import app.mushin.MushinWidget
@@ -274,9 +276,20 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Drops in the order they first appeared while this entry was written, for the learning log. */
     private val seen = LinkedHashMap<String, app.mushin.data.SeenDrop>()
     private val logs = LearnLogStore(app)
+    private val lessons = kotlinx.coroutines.sync.Mutex()
 
     fun text(t: String) {
-        val sug = Detector.suggest(t, learned)
+        // the word being typed is judged once it is finished or the typing pauses: «буду» on the way to «будут» is not a word yet
+        typing?.cancel()
+        val done = if (t.length == draft.text.length + 1 && t.last().let { it.isLetter() || it == '-' }) t.trimEnd { it.isLetter() || it == '-' || it == '\'' || it == '’' } else t
+        if (done.length < t.length) typing = viewModelScope.launch { kotlinx.coroutines.delay(600); hint(draft.text, draft.text) }
+        hint(t, done)
+    }
+    private var typing: kotlinx.coroutines.Job? = null
+
+    /** Drops for [t], judged by its part [upTo]. */
+    private fun hint(t: String, upTo: String) {
+        val sug = Detector.suggest(upTo, learned)
         if (draft.text.isBlank()) seen.clear()
         app.mushin.data.LearnLog.appeared(draft.suggested, sug, t, learned).forEach { seen.putIfAbsent(it.name, it) }
         val order = draft.order + sug.map { it.name }.filter { it !in draft.order }
@@ -310,6 +323,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveDraft() = viewModelScope.launch {
+        // saved before the pause was over: the last word counts too
+        if (typing?.isActive == true) { typing?.cancel(); hint(draft.text, draft.text) }
         val d = draft
         val old = editing; editing = null
         if (d.text.isNotBlank() || d.felt.isNotEmpty()) {
@@ -320,8 +335,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             app.mushin.data.LearnLog.appeared(emptyList(), d.suggested, d.text, learned).forEach { s -> if (s.name !in seen) seen[s.name] = s.copy(after = "") }
             val event = app.mushin.data.LearnEvent(System.currentTimeMillis(), seen.values.toList(), d.suggested.map { it.name }, d.removed.toList(), d.felt, old != null)
             seen.clear()
-            learning.save(Detector.learn(d.text, d.suggested, d.felt, learned))
-            runCatching { logs.add(event) }
+            // learning and its log are written behind the scenes: the home screen does not wait for them
+            viewModelScope.launch { lessons.withLock { learning.save(Detector.learn(d.text, d.suggested, d.felt, learning.learned.first(), old)); runCatching { logs.add(event) } } }
             if (old == null) fillSleep(d.text)
             app.mushin.ui.components.Haptics.done()
             if (old == null && !care && !Lock.enabled && !Lock.offered(getApplication()) && Lock.available(getApplication())) offerLock = true

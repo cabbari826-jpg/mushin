@@ -357,6 +357,19 @@ class FeaturesTest {
         assertTrue("swipe lands on the diary $diary", diary > home + 100 && diary < read - 100)
     }
 
+    @Test fun anUnfinishedWordWaits() {
+        openApp()
+        val m = AppModel(ctx)
+        "мне груст".forEach { m.text(m.draft.text + it) }
+        assertTrue(m.draft.suggested.toString(), m.draft.suggested.isEmpty()); assertEquals("мне груст", m.draft.text)
+        "но ".forEach { m.text(m.draft.text + it) }
+        assertEquals("Грусть", m.draft.suggested.single().name)
+        "и страшно".forEach { m.text(m.draft.text + it) }
+        m.saveDraft() // at once: the last word is not lost
+        waitFor("saved") { entriesNow().size == 1 }
+        assertTrue(entriesNow().single().felt.toString(), entriesNow().single().felt.any { it.name == "Страх" })
+    }
+
     @Test fun leavingACorrectionNeverOverwritesTheOldEntry() {
         openApp()
         val m = AppModel(ctx)

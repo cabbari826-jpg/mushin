@@ -54,10 +54,13 @@ class DetectorTest {
         var l = Learned()
         repeat(2) { l = Detector.learn(text, Detector.suggest(text, l), listOf(Felt("Тревога", 60)), l) }
         assertTrue(names("опять созвон", l).toString(), "Тревога" in names("опять созвон", l))
-        // removing a wrong suggestion blocks it
-        val t2 = "ну класс, опять завал"
+        // one removal leaves a question, the second one silences the word
+        val t2 = "класс, на работе дедлайн и напряжение"
         val sug = Detector.suggest(t2, l)
         l = Detector.learn(t2, sug, sug.filter { it.name != "Радость" }.map { Felt(it.name, it.intensity) }, l)
+        assertTrue(Detector.suggest(t2, l).single { it.name == "Радость" }.unsure)
+        val again = Detector.suggest(t2, l)
+        l = Detector.learn(t2, again, again.filter { it.name != "Радость" }.map { Felt(it.name, it.intensity) }, l)
         assertFalse("Радость" in names(t2, l))
         assertEquals(true, "Напряжение" in names(t2, l))
     }

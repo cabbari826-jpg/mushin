@@ -172,6 +172,7 @@ class UiTest {
         val sl = runBlocking { MushinDb.get(ctx).entries().allSleep() }.find { it.day == java.time.LocalDate.now().toString() }
         assertEquals(5, sl?.hours)
         // the learning went on from what was there, and the log remembers the drops without the text
+        repeat(60) { if (runBlocking { app.mushin.data.LearnLogStore(ctx).all() }.none { it.seen.any { d -> d.after == "устал" } }) { Thread.sleep(50); step(100) } }
         val l = runBlocking { app.mushin.data.LearnStore(ctx).learned.first() }
         assertEquals(4, l.personal.docs); assertTrue("тих|Спокойствие" in l.blocked)
         val ev = runBlocking { app.mushin.data.LearnLogStore(ctx).all() }.last()

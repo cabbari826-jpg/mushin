@@ -10,12 +10,12 @@ class LearnLogTest {
     private val es = (1..12).map { if (it % 2 == 0) e(it, "завтра буду сдавать отчёт", "Тревога") else e(it, "гулял вдоль набережной", "Спокойствие") }
     private fun learned() = es.fold(Learned()) { l, x -> Detector.learn(x.text, Detector.suggest(x.text, l), x.felt, l) }
 
-    /** «буду» on its own can raise a guess of the personal model; the log must say so. */
+    /** The log says which words raised a guess of the personal model. */
     @Test fun explainsAGuessOfTheModel() {
-        val l = learned(); val t = "завтра буду"
+        val l = learned(); val t = "буду сдавать отчёт"
         val now = Detector.suggest(t, l)
         val d = LearnLog.appeared(Detector.suggest("", l), now, t, l).single { it.name == "Тревога" }
-        assertEquals("буду", d.after); assertTrue(d.words.toString(), d.words.isNotEmpty())
+        assertEquals("отчёт", d.after); assertTrue(d.words.toString(), d.words.isNotEmpty())
         assertTrue(LearnLog.appeared(now, now, t, l).isEmpty())
     }
 
