@@ -57,6 +57,15 @@ data class Personal(
         }.filter { it.second >= .5f }.sortedByDescending { it.second }
     }
 
+    /** The words of [text] that speak for [emo], strongest first: the explanation of a guess. */
+    fun why(text: String, emo: String): List<Pair<String, Float>> {
+        val n = emoDocs[emo] ?: return emptyList(); val not = docs - n
+        return features(text).filter { (featDocs[it] ?: 0) > 0 }.map { f ->
+            val withE = featEmo[f]?.get(emo) ?: 0; val withoutE = (featDocs[f] ?: 0) - withE
+            f to ln((withE + .5f) / (n + 1f)) - ln((withoutE + .5f) / (not + 1f))
+        }.filter { it.second > 0 }.sortedByDescending { it.second }
+    }
+
     fun typicalSize(emo: String): Int = ((emoSize[emo] ?: 50) / (emoDocs[emo] ?: 1).toFloat()).roundToInt()
 
     companion object {

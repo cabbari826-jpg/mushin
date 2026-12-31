@@ -36,6 +36,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.mushin.data.Detector
 import app.mushin.data.Entry
+import app.mushin.data.LearnLogStore
 import app.mushin.data.LearnStore
 import app.mushin.data.Learned
 import app.mushin.data.Felt
@@ -82,6 +83,7 @@ sealed interface Route {
     data object Sensors : Route
     data object About : Route
     data object Licenses : Route
+    data object LearnLog : Route
     data object Reminders : Route
     data object Close : Route
     data object MedTimeline : Route
@@ -194,7 +196,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun back(): Boolean = if (stack.size > 1) { if (stack.last() == Route.Checkin) dropEdit(); stack.removeAt(stack.lastIndex); true } else false
     fun root(r: Route) { dropEdit(); stack.clear(); stack.add(r) }
     /** A correction left without saving: forget it and its text. An unsaved new entry keeps its text. */
-    private fun dropEdit() { if (editing != null) { editing = null; draft = Draft() } }
+    private fun dropEdit() { if (editing != null) { editing = null; draft = Draft(); seen.clear() } }
     /** From the voice screen to the entry screen, back to the one already open if there is one. */
     private fun toCheckin() { stack.removeAt(stack.lastIndex); if (stack.lastOrNull() != Route.Checkin) go(Route.Checkin) }
     private fun typed() = if (stack.getOrNull(stack.lastIndex - 1) == Route.Checkin) draft.text.trim() else ""
@@ -269,8 +271,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     // keep the home-screen widget in step with the diary (new entry, edit, delete, restore)
     init { viewModelScope.launch { db.all().collect { MushinWidget.refresh(getApplication()) } } }
 
+    /** Drops in the order they first appeared while this entry was written, for the learning log. */
+    private val seen = LinkedHashMap<String, app.mushin.data.SeenDrop>()
+    private val logs = LearnLogStore(app)
+
     fun text(t: String) {
         val sug = Detector.suggest(t, learned)
+        if (draft.text.isBlank()) seen.clear()
+        app.mushin.data.LearnLog.appeared(draft.suggested, sug, t, learned).forEach { seen.putIfAbsent(it.name, it) }
         val order = draft.order + sug.map { it.name }.filter { it !in draft.order }
         draft = draft.copy(text = t, suggested = sug, order = order)
     }
@@ -294,7 +302,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var editing: Entry? = null
 
     fun editEntry(e: Entry) {
-        editing = e
+        editing = e; seen.clear()
         draft = Draft(text = e.text, suggested = Detector.suggest(e.text, learned), manual = e.felt.associate { it.name to it.intensity },
             removed = Detector.suggest(e.text, learned).map { it.name }.filter { n -> e.felt.none { it.name == n } }.toSet(),
             order = e.felt.map { it.name })
@@ -308,7 +316,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             db.put(old?.copy(text = d.text.trim(), felt = d.felt) ?: Entry(at = System.currentTimeMillis(), text = d.text.trim(), felt = d.felt, voice = draftVoice > 0, voiceSeconds = draftVoice))
             draftTone?.let { t -> extrasStore.update { it.copy(voice = it.voice.add(t)) } }
             draftVoice = 0; draftTone = null
+            // what was shown and what was kept, with the knowledge the app had at that moment
+            app.mushin.data.LearnLog.appeared(emptyList(), d.suggested, d.text, learned).forEach { s -> if (s.name !in seen) seen[s.name] = s.copy(after = "") }
+            val event = app.mushin.data.LearnEvent(System.currentTimeMillis(), seen.values.toList(), d.suggested.map { it.name }, d.removed.toList(), d.felt, old != null)
+            seen.clear()
             learning.save(Detector.learn(d.text, d.suggested, d.felt, learned))
+            runCatching { logs.add(event) }
             if (old == null) fillSleep(d.text)
             app.mushin.ui.components.Haptics.done()
             if (old == null && !care && !Lock.enabled && !Lock.offered(getApplication()) && Lock.available(getApplication())) offerLock = true
@@ -353,6 +366,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 .apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(grant), I18n.tr("PDF для врача"))
         else android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
         runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or grant)) }.onFailure { toast("Нет приложения для просмотра PDF. Файл можно сохранить.") }
+    }
+    suspend fun learnLog(withText: Boolean): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+        app.mushin.data.LearnLog.text(entries.value, learned, logs.all(), withText, app.mushin.BuildConfig.VERSION_NAME)
+    }
+    fun sendLog(text: String) {
+        val ctx = getApplication<Application>()
+        runCatching {
+            val dir = java.io.File(ctx.cacheDir, "share/log").apply { mkdirs() }; dir.listFiles()?.forEach { it.delete() }
+            val f = java.io.File(dir, "mushin-log-${LocalDate.now()}.txt").apply { writeText(text) }
+            val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+            ctx.startActivity(android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    .apply { clipData = android.content.ClipData.newRawUri("", uri) }.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), I18n.tr("Журнал обучения"),
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }.onFailure { toast("Не получилось сохранить файл") }
+    }
+    fun saveLog(text: String, to: android.net.Uri) = viewModelScope.launch {
+        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { getApplication<Application>().contentResolver.openOutputStream(to, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess }
+        toast(if (ok) "Журнал сохранён" else "Не получилось сохранить файл")
     }
     fun savePdf(f: java.io.File, to: android.net.Uri) = viewModelScope.launch {
         val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { getApplication<Application>().contentResolver.openOutputStream(to, "wt")!!.use { o -> f.inputStream().use { it.copyTo(o) } } }.isSuccess }
@@ -472,6 +504,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                             app.mushin.ui.screens.Setting.Reminders -> m.go(Route.Reminders)
                             app.mushin.ui.screens.Setting.Word, app.mushin.ui.screens.Setting.About -> m.go(Route.About)
                             app.mushin.ui.screens.Setting.Lang -> profile?.let { p -> val l = if (I18n.lang == "en") "ru" else "en"; I18n.set(m.getApplication(), l); m.saveProfile(p.copy(lang = l)); MushinWidget.refresh(m.getApplication()) }
+                            app.mushin.ui.screens.Setting.LearnLog -> m.go(Route.LearnLog)
                             app.mushin.ui.screens.Setting.Licenses -> m.go(Route.Licenses)
                             app.mushin.ui.screens.Setting.Privacy -> m.export(3)
                             app.mushin.ui.screens.Setting.Backup -> m.go(Route.Backup)
@@ -582,6 +615,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
             }
             is Route.Note -> app.mushin.ui.screens.NoteScreen(r.title, r.hint, m.noteText, { m.noteText = it }, onBack = { m.back() }, onVoice = { m.go(Route.Dictate) }, onSave = { m.saveNote(r.about) })
             Route.Breath -> app.mushin.ui.screens.SosScreen("", onClose = { m.back() }, onCallClose = {}, onCall112 = {}, start = "breath")
+            Route.LearnLog -> app.mushin.ui.screens.LearnLogScreen(onBack = { m.back() }, make = { m.learnLog(it) }, onSend = { m.sendLog(it) }, onSave = { t, uri -> m.saveLog(t, uri) })
             Route.Licenses -> app.mushin.ui.screens.LicensesScreen(onBack = { m.back() })
             Route.About -> app.mushin.ui.screens.AboutScreen(onBack = { m.back() })
             Route.Close -> app.mushin.ui.screens.CloseScreen(profile?.closeName.orEmpty(), profile?.closePhone.orEmpty(), onBack = { m.back() }) { n, ph ->

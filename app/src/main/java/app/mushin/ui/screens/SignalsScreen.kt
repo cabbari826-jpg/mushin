@@ -63,9 +63,9 @@ fun SignalsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) { Blob(Signals.levelColors[r.level], 96.dp, 6f) }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            T("ПОХОЖЕ НА", ts(13f, 700, Mu.white(.6f), letterPx = 1.2f))
-                            T("${Signals.levels[r.level]} уровень", ts(26f, 800, lineHeight = 1.1f))
-                            r.before?.let { b -> T(if (b == r.level) "2 недели назад так же" else "2 недели назад был ${Signals.levels[b]}", ts(14f, 400, Mu.white(.7f))) }
+                            T(if (r.level == 0) "В ЗАПИСЯХ" else "ПОХОЖЕ НА", ts(13f, 700, Mu.white(.6f), letterPx = 1.2f))
+                            T(if (r.level == 0) "почти нет признаков депрессии" else "${Signals.levels[r.level]} признаки депрессии", ts(24f, 800, lineHeight = 1.12f))
+                            r.before?.let { b -> T(if (b == r.level) "2 недели назад так же" else "2 недели назад: ${Signals.levels[b]}", ts(14f, 400, Mu.white(.7f))) }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -77,6 +77,7 @@ fun SignalsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Signals.levels.forEachIndexed { i, l -> T(l, ts(12f, if (i == r.level) 800 else 600, if (i == r.level) Mu.White else Mu.white(.6f)), Modifier.weight(1f)) }
                     }
+                    T("Это не медицинское обследование. Приложение видит только слова в записях и силу чувств, поэтому может ошибаться. Если врач или тест говорят другое, верь им.", ts(14f, 400, Mu.white(.75f), lineHeight = 1.45f))
                 }
             }
             r.risk?.let {

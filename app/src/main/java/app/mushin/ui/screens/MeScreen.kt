@@ -50,7 +50,7 @@ import java.time.LocalDate
 private val Section = ts(13f, 700, Mu.white(.6f), letterPx = 1.2f)
 private val StepKinds = listOf("Триггер" to Mu.Red, "Мысль" to Mu.Magenta, "Что делаю" to Mu.Yellow, "Что помогло" to Mu.Green)
 
-enum class Setting { Tremor, Close, About, Profile, Reminders, Word, Lang, Privacy, Backup, Lock, Haptics, Worry, Update, Speech, Licenses }
+enum class Setting { Tremor, Close, About, Profile, Reminders, Word, Lang, Privacy, Backup, Lock, Haptics, Worry, Update, Speech, Licenses, LearnLog }
 
 /** Prototype screen 13, tab «Я»: profile, my patterns, medicines, for the doctor, settings. */
 @Composable
@@ -214,6 +214,7 @@ fun MeScreen(
                 Triple("О слове mushin", "", Setting.Word),
                 Triple("Язык", if (profile.lang == "en") "English" else "Русский", Setting.Lang),
                 Triple("Резервная копия", "Google и файл", Setting.Backup),
+                Triple("Журнал обучения", "", Setting.LearnLog),
                 Triple("Приватность и данные", "", Setting.Privacy),
                 Triple("Лицензии", "", Setting.Licenses),
                 Triple("Обновления", app.mushin.BuildConfig.VERSION_NAME, Setting.Update),

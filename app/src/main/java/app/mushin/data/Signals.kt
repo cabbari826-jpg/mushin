@@ -85,7 +85,7 @@ object Signals {
     const val observeEntries = 8
     const val overloadMin = 3
 
-    val levels = listOf("низкий", "лёгкий", "умеренный", "высокий")
+    val levels = listOf("почти нет", "лёгкие", "умеренные", "сильные")
     val levelColors = listOf(Mu.Green, Mu.Yellow, Mu.Orange, Color(0xFFF55549))
 
     val themes = listOf(

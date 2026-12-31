@@ -496,6 +496,18 @@ class FeaturesTest {
         tapText("Выбрать все"); rule.waitForIdle(); tapText("Посмотреть PDF"); rule.waitForIdle(); assertEquals(setOf(1L, 2L, 3L), got!!.entries)
     }
     @Test fun noiseHintShot() = shot("53-noise") { app.mushin.ui.screens.VoiceScreen("ru", app.mushin.data.Learned(), app.mushin.data.VoiceBase(), false, {}, {}, {}, {}, previewNoisy = true) }
+    @Test fun learnLogShotAndSwitch() {
+        val asked = mutableListOf<Boolean>(); var sent: String? = null
+        rule.setContent { app.mushin.ui.screens.LearnLogScreen({}, make = { asked += it; app.mushin.data.LearnLog.text(listOf(app.mushin.data.Entry(1, 1, "полный текст, тревожно", listOf(app.mushin.data.Felt("Тревога", 60)))), app.mushin.data.Learned(), emptyList(), it, "0") }, onSend = { sent = it }, onSave = { _, _ -> }) }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/54-log.png")
+        tapText("Отправить журнал"); rule.waitForIdle(); assertTrue("полный текст" !in sent!!); assertEquals(listOf(false), asked)
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Добавить тексты записей")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); rule.waitForIdle()
+        tapText("Отправить журнал"); rule.waitForIdle(); assertTrue("полный текст" in sent!!)
+    }
+    @Test fun signalsLevelShots() {
+        val t = System.currentTimeMillis()
+        shot("55-signals") { app.mushin.ui.screens.SignalsScreen(app.mushin.data.Signals.report((1..9).map { app.mushin.data.Entry(it.toLong(), t - it * 86400000L, if (it < 6) "нет сил, грустно" else "обычный день", listOf(app.mushin.data.Felt("Усталость", 50))) }, emptySet()), {}, {}, {}, {}, {}) }
+    }
     @Test fun licensesShot() = shot("43-licenses") { app.mushin.ui.screens.LicensesScreen {} }
     @Test fun everyLicenceTextIsShipped() {
         val c = app.mushin.ui.screens.Credits.run { speech + fonts + libraries }

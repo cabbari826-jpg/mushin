@@ -104,6 +104,9 @@ object Detector {
         val t = tokens(text)
         val ws = t.mapIndexed { k, x -> Polarity.Word(x.w, x.range, text.substring(if (k == 0) 0 else t[k - 1].range.last + 1, x.range.first), text[x.range.first].isUpperCase()) }
         val out = mutableListOf<Pair<Hit, Int>>()
+        // one stem per word: they used to be found again for every phrase of the dictionary, on every letter typed
+        val stems = arrayOfNulls<String>(t.size)
+        fun stemAt(k: Int) = stems[k] ?: stemOf(t[k].w).also { stems[k] = it }
         val used = HashSet<Int>() // intensity words already spent on a feeling
         val learnedRules = learned.links.flatMap { (stem, m) -> m.filterValues { it >= 2 }.map { Rule(stem.split(' '), it.key, 50) } }
         val all = learnedRules + rules // learned rules win a tie
@@ -113,12 +116,12 @@ object Detector {
             for (rule in all) {
                 val n = rule.words.size
                 if (i + n > t.size) continue
-                if ((0 until n).all { k -> if (k < n - 1) t[i + k].w == rule.words[k] || stemOf(t[i + k].w) == rule.words[k] else matches(t[i + k].w, rule.words[k]) } && (best == null || n > best.words.size) && rule.words.joinToString(" ") + "|" + rule.emotion !in learned.blocked) best = rule
+                if ((0 until n).all { k -> if (k < n - 1) t[i + k].w == rule.words[k] || stemAt(i + k) == rule.words[k] else matches(t[i + k].w, rule.words[k]) } && (best == null || n > best.words.size) && rule.words.joinToString(" ") + "|" + rule.emotion !in learned.blocked) best = rule
             }
             if (best == null) { i++; continue }
             val n = best.words.size
             val stemKey = best.words.joinToString(" ")
-            if ("$stemKey|${best.emotion}" in learned.blocked || (0 until n).any { stemOf(t[i + it].w) + "|" + best.emotion in learned.blocked }) { i += n; continue }
+            if ("$stemKey|${best.emotion}" in learned.blocked || (0 until n).any { stemAt(i + it) + "|" + best.emotion in learned.blocked }) { i += n; continue }
             // look back two words for negation and intensity (the rule itself may start with "не")
             val beforeIdx = (maxOf(0, i - 2) until i).filter { it !in used }
             val before = beforeIdx.map { t[it].w }

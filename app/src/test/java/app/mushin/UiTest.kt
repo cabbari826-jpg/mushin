@@ -29,6 +29,8 @@ import app.mushin.data.Wrapped
 import app.mushin.ui.MushinApp
 import app.mushin.ui.screens.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -151,6 +153,7 @@ class UiTest {
             MushinDb.get(ctx).entries().clearEntries()
             MushinDb.get(ctx).entries().clearAllSleep()
             ProfileStore(ctx).save(Profile(onboarded = true, name = "J"))
+            app.mushin.data.LearnStore(ctx).save(app.mushin.data.Learned(blocked = setOf("тих|Спокойствие"), personal = app.mushin.data.Personal(docs = 3)))
         }
         I18n.lang = "ru"
         rule.mainClock.autoAdvance = false
@@ -168,6 +171,11 @@ class UiTest {
         // «Спал часов пять» filled today's sleep card by itself
         val sl = runBlocking { MushinDb.get(ctx).entries().allSleep() }.find { it.day == java.time.LocalDate.now().toString() }
         assertEquals(5, sl?.hours)
+        // the learning went on from what was there, and the log remembers the drops without the text
+        val l = runBlocking { app.mushin.data.LearnStore(ctx).learned.first() }
+        assertEquals(4, l.personal.docs); assertTrue("тих|Спокойствие" in l.blocked)
+        val ev = runBlocking { app.mushin.data.LearnLogStore(ctx).all() }.last()
+        assertTrue(ev.toString(), ev.seen.any { it.words.isNotEmpty() && it.after == "устал" }); assertFalse("весь день" in ev.toString())
         // the link appears once the saved night has reached the screen, which takes a moment on a busy machine
         repeat(40) { if (rule.onAllNodesWithText("Про сон: что может помочь").fetchSemanticsNodes().isEmpty()) { Thread.sleep(100); step(200) } }
         assertTrue(rule.onAllNodesWithText("Про сон: что может помочь").fetchSemanticsNodes().isNotEmpty())
