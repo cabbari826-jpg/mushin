@@ -31,11 +31,13 @@ fun SplashGate(profile: Profile?, done: (Boolean) -> Unit) {
 }
 
 @Composable
-fun OnboardingRoute(m: AppModel) {
+fun OnboardingRoute(m: AppModel, step: Int? = null) {
     val oldState = m.profile.collectAsState()
-    app.mushin.ui.screens.OnboardingScreen(initial = oldState.value?.takeIf { it.onboarded }, onDone = { p ->
+    val known = oldState.value?.takeIf { it.onboarded }
+    app.mushin.ui.screens.OnboardingScreen(initial = known, only = step, onClose = if (known != null) { { m.back() } } else null, onDone = { p ->
         val old = oldState.value
-        m.saveProfile(if (old != null && old.onboarded) old.copy(name = p.name, birth = p.birth, diagnoses = p.diagnoses, goals = p.goals, job = p.job, education = p.education, activity = p.activity) else p)
-        m.root(Route.Tabs(if (old?.onboarded == true) Tab.Me else Tab.Now))
+        if (old != null && old.onboarded) {
+            m.saveProfile(old.copy(name = p.name, birth = p.birth, diagnoses = p.diagnoses, goals = p.goals, job = p.job, education = p.education, activity = p.activity)); m.back()
+        } else { m.saveProfile(p); m.root(Route.Tabs(Tab.Now)) }
     })
 }

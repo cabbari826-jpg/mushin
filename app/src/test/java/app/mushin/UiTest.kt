@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
 import app.mushin.data.Entry
@@ -74,6 +73,8 @@ class UiTest {
             { _ -> CloseScreen("", "", {}, { _, _ -> }) },
             { _ -> AddMedScreen({}, { _, _, _ -> }) },
             { _ -> BackupScreen {} },
+            { _ -> SettingsScreen(Profile(), {}, {}) },
+            { es -> AboutMeScreen(Profile(), app.mushin.data.Patterns.facts(es, emptyList()), app.mushin.data.AboutMe.marks(es, emptyList()), emptyList(), {}, {}, {}, { _, _ -> }) },
             { _ -> SensorsScreen(false, app.mushin.data.TremorPrefs(), {}, {}, {}) },
             { _ -> ArticleScreen(Library.articles.first(), {}, {}, {}) },
         )
@@ -190,9 +191,10 @@ class UiTest {
         rule.setContent { MushinApp() }
         step(9000)
         tapText("Я"); step(800)
-        tapText("Язык"); step(1200)
+        tapText("Настройки"); step(800)
+        tapText("Язык"); repeat(4) { step(300) }
         rule.onAllNodesWithText("Language").fetchSemanticsNodes().let { assertTrue("no English after switch", it.isNotEmpty()) }
-        tapText("Language"); step(1200)
+        tapText("Language"); repeat(4) { step(300) }
         rule.onAllNodesWithText("Язык").fetchSemanticsNodes().let { assertTrue("no Russian after switching back", it.isNotEmpty()) }
     }
 

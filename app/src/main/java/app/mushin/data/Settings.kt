@@ -53,6 +53,8 @@ data class Extras(
     val worryTime: Int = 19 * 60,
     /** plain notes that are not mood entries: after a visit, under an article or an exercise */
     val notes: List<PlainNote> = emptyList(),
+    /** what the app noticed about the user → their own wording; empty text = «это не про меня», see [Patterns.facts] */
+    val factEdits: Map<String, String> = emptyMap(),
 )
 
 /** [about]: "visit", "article:id" or "exercise:id". */

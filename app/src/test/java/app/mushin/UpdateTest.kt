@@ -68,6 +68,7 @@ class UpdateTest {
             assertTrue(!has("Новая версия 9.9.9"))
             // checking by hand in «Я» shows it again even after «Позже»
             tapText("Я"); step(800)
+            tapText("Настройки"); step(800)
             tapText("Обновления"); step(400)
             repeat(200) { if (!has("Новая версия 9.9.9")) { Thread.sleep(50); step(200) } }
             assertTrue(has("Новая версия 9.9.9"))

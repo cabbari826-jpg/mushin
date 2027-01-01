@@ -90,15 +90,21 @@ private val Months = listOf("Январь", "Февраль", "Март", "Ап�
 /** Prototype screen 1: full-screen steps with a coloured glow that changes per step. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: Profile? = null) {
-    var i by rememberSaveable { mutableIntStateOf(initialStep) }
+fun OnboardingScreen(
+    onDone: (Profile) -> Unit, initialStep: Int = 0, initial: Profile? = null,
+    /** Show just this step and save it: one answer corrected from «Обо мне». */
+    only: Int? = null,
+    /** Set when the answers are being corrected: the way out without saving. */
+    onClose: (() -> Unit)? = null,
+) {
+    var i by rememberSaveable { mutableIntStateOf(only ?: if (onClose != null && initialStep == 0) 1 else initialStep) }
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var job by rememberSaveable { mutableStateOf(initial?.job.orEmpty()) }
     val born = initial?.birth?.split("-")?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 3 }
     var day by rememberSaveable { mutableIntStateOf(born?.get(2) ?: 1) }
     var month by rememberSaveable { mutableIntStateOf(born?.get(1) ?: 5) }
     var year by rememberSaveable { mutableIntStateOf(born?.get(0) ?: 1999) }
-    var sel by remember { mutableStateOf(mapOf<Int, List<String>>()) }
+    var sel by remember { mutableStateOf(mapOf(4 to initial?.goals?.toList().orEmpty(), 6 to listOfNotNull(initial?.education?.ifEmpty { null }), 7 to listOfNotNull(initial?.activity?.ifEmpty { null }))) }
     // picked diagnoses survive going back and forth between steps, and come from the profile when editing it
     var dx by rememberSaveable { mutableStateOf(initial?.diagnoses?.toList().orEmpty()) }
     var sys11 by rememberSaveable { mutableStateOf(true) }
@@ -115,6 +121,14 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
             goals = sel[4].orEmpty().toSet(), job = job.trim(), education = sel[6]?.firstOrNull().orEmpty(), activity = sel[7]?.firstOrNull().orEmpty(),
         ),
     )
+    /** One corrected answer: the rest of the profile stays as it was. */
+    fun finishOne() {
+        val p = initial ?: Profile()
+        onDone(when (only) {
+            1 -> p.copy(name = name.trim()); 2 -> p.copy(birth = "%04d-%02d-%02d".format(year, month, day)); 3 -> p.copy(diagnoses = dx.toSet()); 4 -> p.copy(goals = sel[4].orEmpty().toSet())
+            5 -> p.copy(job = job.trim()); 6 -> p.copy(education = sel[6]?.firstOrNull().orEmpty()); else -> p.copy(activity = sel[7]?.firstOrNull().orEmpty())
+        })
+    }
     val next = { i = (i + 1).coerceAtMost(Steps.size - 1) }
 
     Screen {
@@ -133,11 +147,11 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
 
         Column(Modifier.fillMaxSize().imePadding().padding(start = 24.dp, end = 24.dp, top = 60.dp, bottom = 36.dp)) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (i > 0) GlassIconButton(Ic.Back, "Назад", iconSize = 22.dp) { i = (i - 1).coerceAtLeast(0) }
-                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(999.dp)).background(Mu.white(.12f))) {
+                if (i > 0) GlassIconButton(Ic.Back, "Назад", iconSize = 22.dp) { if (onClose != null && (only != null || i == 1)) onClose() else i = (i - 1).coerceAtLeast(0) }
+                if (only == null) Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(999.dp)).background(Mu.white(.12f))) {
                     Box(Modifier.fillMaxWidth(pct).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(Mu.White))
                 }
-                T(if (i == 0) "" else "$i / ${Steps.size - 1}", ts(13f, 600, Mu.white(.66f)), Modifier.widthIn(min = 36.dp))
+                if (only == null) T(if (i == 0) "" else "$i / ${Steps.size - 1}", ts(13f, 600, Mu.white(.66f)), Modifier.widthIn(min = 36.dp))
             }
 
             Column(
@@ -152,7 +166,7 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
                     }
                     K.Done -> Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                         T("Спасибо, ${name.trim().ifEmpty { "что познакомились" }}.", ts(42f, 800, letterPx = -1f, lineHeight = 1.08f))
-                        T("Дальше всё просто: раз в день, или когда захочется, отмечай, как ты. Словами, голосом или цветом.", ts(18f, 400, Mu.white(.72f), lineHeight = 1.5f))
+                        if (onClose == null) T("Дальше всё просто: раз в день, или когда захочется, отмечай, как ты. Словами, голосом или цветом.", ts(18f, 400, Mu.white(.72f), lineHeight = 1.5f))
                     }
                     else -> {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -182,7 +196,7 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
                             }
                             K.List -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 s.opts.forEach { o ->
-                                    OptionPill(o, sel[i].orEmpty().contains(o), acc, Modifier.fillMaxWidth().height(60.dp), 30, 17f, start = true) { sel = sel + (i to listOf(o)) }
+                                    OptionPill(o, sel[i].orEmpty().contains(o), acc, Modifier.fillMaxWidth().height(60.dp), 30, 17f, start = true) { sel = sel + (i to if (only != null && sel[i].orEmpty().contains(o)) emptyList() else listOf(o)) }
                                 }
                             }
                             else -> {}
@@ -192,9 +206,10 @@ fun OnboardingScreen(onDone: (Profile) -> Unit, initialStep: Int = 0, initial: P
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (s.k == K.Done) PrimaryButton("Как ты сейчас?") { finish() }
+                if (only != null) PrimaryButton("Сохранить") { finishOne() }
+                else if (s.k == K.Done) PrimaryButton(if (onClose != null) "Сохранить" else "Как ты сейчас?") { finish() }
                 else PrimaryButton(if (i == 0) "Начать" else "Дальше", onClick = next)
-                if (s.skip) Box(Modifier.fillMaxWidth().height(44.dp).tap(onClick = next), contentAlignment = Alignment.Center) {
+                if (s.skip && only == null) Box(Modifier.fillMaxWidth().height(44.dp).tap(onClick = next), contentAlignment = Alignment.Center) {
                     T("Пропустить", ts(15f, 600, Mu.white(.66f)))
                 }
             }

@@ -97,6 +97,7 @@ object I18n {
         Regex("^(\\S+) откроется (\\d+)-го$") to { m -> "${piece(m.groupValues[1])} opens on the ${ordinalEn(m.groupValues[2].toInt())}" },
         Regex("^Осталось ≈ (\\d+) мин$") to { m -> "≈ ${m.groupValues[1]} min left" },
         Regex("^Ведёшь дневник с (\\d+) (\\S+) · (.*)$") to { m -> "Keeping a diary since ${piece(m.groupValues[2])} ${m.groupValues[1]} · " + piecewise(m.groupValues[3]) },
+        Regex("^(\\d+) (?:раз|раза)$") to { m -> "${m.groupValues[1]} ${plural(m.groupValues[1], "time", "times")}" },
         Regex("^(\\d+) (?:раз|раза) за месяц$") to { m -> "${m.groupValues[1]} ${plural(m.groupValues[1], "time", "times")} this month" },
         Regex("^Насколько сильно: (.+)$") to { m -> "How strong: ${piece(m.groupValues[1])}" },
         Regex("^Спасибо, (.+)$") to { m -> "Thank you, ${m.groupValues[1]}" },

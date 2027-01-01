@@ -3,6 +3,8 @@ package app.mushin
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
@@ -521,6 +523,36 @@ class FeaturesTest {
         val t = System.currentTimeMillis()
         shot("55-signals") { app.mushin.ui.screens.SignalsScreen(app.mushin.data.Signals.report((1..9).map { app.mushin.data.Entry(it.toLong(), t - it * 86400000L, if (it < 6) "нет сил, грустно" else "обычный день", listOf(app.mushin.data.Felt("Усталость", 50))) }, emptySet()), {}, {}, {}, {}, {}) }
     }
+    private val person = Profile(onboarded = true, name = "J", birth = "1999-05-04", goals = setOf("Лучше спать"), job = "Инженер", education = "Высшее", activity = "Прогулки и бытовые дела", closeName = "Друг", tremor = false)
+    private fun answer(only: Int?, act: () -> Unit): Profile? {
+        var got: Profile? = null
+        rule.setContent { app.mushin.ui.screens.OnboardingScreen({ got = it }, initial = person, only = only, onClose = {}) }
+        rule.waitForIdle(); act(); rule.waitForIdle(); return got
+    }
+    @Test fun oneAnswerIsCorrectedAndTheRestStays() {
+        assertEquals(person.copy(education = "Колледж"), answer(6) { tapText("Колледж"); rule.waitForIdle(); tapText("Сохранить") })
+    }
+    /** Filling it in again used to lose goals, education and movement. */
+    @Test fun fillingInAgainStartsFromTheOldAnswers() {
+        val p = answer(null) { repeat(7) { tapText("Дальше"); rule.waitForIdle() }; tapText("Сохранить") }!!
+        assertEquals(listOf(person.name, person.birth, person.goals, person.job, person.education, person.activity), listOf(p.name, p.birth, p.goals, p.job, p.education, p.activity))
+    }
+    @Test fun aboutMeCorrectsAndRemoves() {
+        val t = System.currentTimeMillis()
+        val es = listOf("Дедлайн по проекту, листаю ленту" to 80, "Был в зале, стало легче" to 30, "Опять дедлайн. Гулял, отпустило" to 75).mapIndexed { i, (x, v) -> app.mushin.data.Entry(i + 1L, t - (100 - i * 20) * 3600000L, x, listOf(app.mushin.data.Felt("Напряжение", v))) }
+        var ed by androidx.compose.runtime.mutableStateOf(mapOf<String, String>())
+        rule.setContent { app.mushin.ui.screens.AboutMeScreen(person, app.mushin.data.Patterns.facts(es, emptyList(), ed), app.mushin.data.AboutMe.marks(es, emptyList()), ed.filterValues { it.isEmpty() }.keys.toList(), {}, {}, {}, { k, v -> ed = if (v == null) ed - k else ed + (k to v) }) }
+        rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/57-about-top.png")
+        tapText("Завал на работе"); rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextReplacement("Сдача проекта"); rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasSetTextAction()).performScrollTo(); rule.onRoot().captureRoboImage("build/shots/57-about-edit.png")
+        tapText("Сохранить"); rule.waitForIdle(); assertEquals(mapOf("Завал на работе" to "Сдача проекта"), ed); assertTrue(has("Исправлено тобой"))
+        tapText("Листаю ленту, залипаю"); rule.waitForIdle(); tapText("Это не про меня"); rule.waitForIdle()
+        assertEquals("", ed["Листаю ленту, залипаю"]); assertTrue(has("Вернуть"))
+        rule.onNodeWithText("Вернуть").performScrollTo(); rule.onRoot().captureRoboImage("build/shots/57-about-end.png")
+        tapText("Вернуть"); rule.waitForIdle(); assertTrue("Листаю ленту, залипаю" !in ed)
+    }
+    @Test fun settingsShot() = shot("58-settings") { app.mushin.ui.screens.SettingsScreen(person, {}, {}) }
     @Test fun patternsShot() {
         val t = System.currentTimeMillis()
         val es = listOf("Дедлайн по проекту, думал об этом весь день" to 80, "Сходил в зал, стало легче" to 30, "Опять дедлайн, листаю ленту" to 75).mapIndexed { i, (x, v) -> app.mushin.data.Entry(i + 1L, t - (100 - i * 20) * 3600000L, x, listOf(app.mushin.data.Felt("Напряжение", v))) }

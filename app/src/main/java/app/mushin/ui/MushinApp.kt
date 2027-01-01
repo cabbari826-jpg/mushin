@@ -86,6 +86,10 @@ sealed interface Route {
     data object About : Route
     data object Licenses : Route
     data object LearnLog : Route
+    data object Settings : Route
+    data object AboutMe : Route
+    /** One answer of the questionnaire, or all of it again when [step] is null. */
+    data class EditProfile(val step: Int?) : Route
     data object Reminders : Route
     data object Close : Route
     data object MedTimeline : Route
@@ -133,7 +137,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun story(): MonthStory {
         val ex = extras.value
         val month = Wrapped.monthFor(LocalDate.now(), entries.value)
-        val s = Wrapped.story(month, entries.value, sleepList.value, ex.drops)
+        val s = Wrapped.story(month, entries.value, sleepList.value, ex.drops, ex.factEdits)
         if (s.count > 0 && ex.drops.none { it == s.drop }) viewModelScope.launch {
             extrasStore.update { e -> e.copy(drops = (e.drops.filter { it.month != s.drop.month } + s.drop).sortedBy { it.month }) }
         }
@@ -150,6 +154,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         } }
     }
     fun setTremorPrefs(p: TremorPrefs) = viewModelScope.launch { extrasStore.update { it.copy(tremor = p) } }
+    /** [text] null: as the app found it, empty: not about me, otherwise the user's own words. */
+    fun editFact(key: String, text: String?) = viewModelScope.launch { extrasStore.update { it.copy(factEdits = if (text == null) it.factEdits - key else it.factEdits + (key to text.trim())) } }
     fun dismissSignal(k: String) = viewModelScope.launch { extrasStore.update { it.copy(dismissed = it.dismissed + k) } }
     fun call(number: String) {
         val ctx = getApplication<Application>()
@@ -506,48 +512,13 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
                 )
                 Tab.Me -> {
                 val exMe by m.extras.collectAsState()
-                var speech by androidx.compose.runtime.remember { mutableStateOf(app.mushin.data.SpeechInput.label(ctx0)) }
-                var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
                 app.mushin.ui.screens.MeScreen(
-                    profile ?: Profile(), entries.size, remember(entries, sleepList) { Patterns.find(entries, sleepList) }, meds, taken,
+                    profile ?: Profile(), entries.size, remember(entries, sleepList, exMe.factEdits) { Patterns.find(entries, sleepList, edits = exMe.factEdits) }, meds, taken,
                     onTake = m::take, onAddMed = { m.go(Route.AddMed) }, onEditMed = { m.go(Route.EditMed(it)) }, onVisit = { m.go(Route.Visit(it)) }, onExport = { m.export(it) }, onPdf = { m.go(Route.DoctorPdf(it)) },
-                    onSetting = { st ->
-                        when (st) {
-                            app.mushin.ui.screens.Setting.Tremor -> m.go(Route.Sensors)
-                            app.mushin.ui.screens.Setting.Close -> m.go(Route.Close)
-                            app.mushin.ui.screens.Setting.Profile -> m.go(Route.Onboarding)
-                            app.mushin.ui.screens.Setting.Reminders -> m.go(Route.Reminders)
-                            app.mushin.ui.screens.Setting.Word, app.mushin.ui.screens.Setting.About -> m.go(Route.About)
-                            app.mushin.ui.screens.Setting.Lang -> profile?.let { p -> val l = if (I18n.lang == "en") "ru" else "en"; I18n.set(m.getApplication(), l); m.saveProfile(p.copy(lang = l)); MushinWidget.refresh(m.getApplication()) }
-                            app.mushin.ui.screens.Setting.LearnLog -> m.go(Route.LearnLog)
-                            app.mushin.ui.screens.Setting.Licenses -> m.go(Route.Licenses)
-                            app.mushin.ui.screens.Setting.Privacy -> m.export(3)
-                            app.mushin.ui.screens.Setting.Backup -> m.go(Route.Backup)
-                            app.mushin.ui.screens.Setting.Worry -> m.go(Route.Exercise("worries"))
-                            app.mushin.ui.screens.Setting.Update -> uiScope.launch { m.checkUpdate(ctx0, true) }
-                            app.mushin.ui.screens.Setting.Speech -> {
-                                if (!app.mushin.data.WhisperNative.ok) android.widget.Toast.makeText(ctx0, I18n.tr("Whisper на этом телефоне не запустится, слушает Google"), android.widget.Toast.LENGTH_LONG).show()
-                                else {
-                                    app.mushin.data.SpeechInput.setEngine(ctx0, if (app.mushin.data.SpeechInput.engine(ctx0) == "whisper") "google" else "whisper")
-                                    speech = app.mushin.data.SpeechInput.label(ctx0)
-                                    if (app.mushin.data.SpeechInput.engine(ctx0) == "whisper" && !app.mushin.data.WhisperModel.present(ctx0)) android.widget.Toast.makeText(ctx0, I18n.tr("Скачать модель можно на экране голоса"), android.widget.Toast.LENGTH_LONG).show()
-                                }
-                            }
-                            app.mushin.ui.screens.Setting.Haptics -> { app.mushin.ui.components.Haptics.set(ctx0, !app.mushin.ui.components.Haptics.on); hapticsOn = app.mushin.ui.components.Haptics.on }
-                            app.mushin.ui.screens.Setting.Lock -> {
-                                val act = ctx0 as? androidx.fragment.app.FragmentActivity
-                                when {
-                                    Lock.enabled -> Lock.set(ctx0, false)
-                                    !Lock.available(ctx0) -> android.widget.Toast.makeText(ctx0, I18n.tr("Сначала задай PIN, отпечаток или лицо в настройках телефона"), android.widget.Toast.LENGTH_LONG).show()
-                                    act != null -> Lock.prompt(act) { Lock.set(ctx0, true) }
-                                }
-                            }
-                        }
-                    },
-                    onTab = { m.root(Route.Tabs(it)) }, remindLabel = m.remindLabel(exMe.reminders),
+                    onSetting = { m.go(Route.About) }, onAbout = { m.go(Route.AboutMe) }, onSettings = { m.go(Route.Settings) },
+                    onTab = { m.root(Route.Tabs(it)) },
                     todayFx = exMe.sideFx.filter { it.day == java.time.LocalDate.now().toString() }.map { it.name }.toSet(), onFx = { m.toggleFx(it) },
-                    onTimeline = { m.go(Route.MedTimeline) }, lockOn = Lock.enabled, hapticsOn = hapticsOn, speechLabel = speech,
-                    worryLabel = if (exMe.worryOn) Tone.fmt(exMe.worryTime) else "Выкл",
+                    onTimeline = { m.go(Route.MedTimeline) },
                 )
                 }
                 Tab.Read -> {
@@ -630,6 +601,57 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
             }
             is Route.Note -> app.mushin.ui.screens.NoteScreen(r.title, r.hint, m.noteText, { m.noteText = it }, onBack = { m.back() }, onVoice = { m.go(Route.Dictate) }, onSave = { m.saveNote(r.about) })
             Route.Breath -> app.mushin.ui.screens.SosScreen("", onClose = { m.back() }, onCallClose = {}, onCall112 = {}, start = "breath")
+            Route.Settings -> {
+                val ctx0 = LocalContext.current; val ex by m.extras.collectAsState()
+                var speech by androidx.compose.runtime.remember { mutableStateOf(app.mushin.data.SpeechInput.label(ctx0)) }
+                var hapticsOn by androidx.compose.runtime.remember { mutableStateOf(app.mushin.ui.components.Haptics.on) }
+                app.mushin.ui.screens.SettingsScreen(
+                    profile ?: Profile(), onBack = { m.back() },
+                    onSetting = { st ->
+                        when (st) {
+                            app.mushin.ui.screens.Setting.Tremor -> m.go(Route.Sensors)
+                            app.mushin.ui.screens.Setting.Close -> m.go(Route.Close)
+                            app.mushin.ui.screens.Setting.Reminders -> m.go(Route.Reminders)
+                            app.mushin.ui.screens.Setting.Word, app.mushin.ui.screens.Setting.About -> m.go(Route.About)
+                            app.mushin.ui.screens.Setting.Lang -> profile?.let { p -> val l = if (I18n.lang == "en") "ru" else "en"; I18n.set(m.getApplication(), l); m.saveProfile(p.copy(lang = l)); MushinWidget.refresh(m.getApplication()) }
+                            app.mushin.ui.screens.Setting.LearnLog -> m.go(Route.LearnLog)
+                            app.mushin.ui.screens.Setting.Licenses -> m.go(Route.Licenses)
+                            app.mushin.ui.screens.Setting.Privacy -> m.export(3)
+                            app.mushin.ui.screens.Setting.Backup -> m.go(Route.Backup)
+                            app.mushin.ui.screens.Setting.Worry -> m.go(Route.Exercise("worries"))
+                            app.mushin.ui.screens.Setting.Update -> uiScope.launch { m.checkUpdate(ctx0, true) }
+                            app.mushin.ui.screens.Setting.Speech -> {
+                                if (!app.mushin.data.WhisperNative.ok) android.widget.Toast.makeText(ctx0, I18n.tr("Whisper на этом телефоне не запустится, слушает Google"), android.widget.Toast.LENGTH_LONG).show()
+                                else {
+                                    app.mushin.data.SpeechInput.setEngine(ctx0, if (app.mushin.data.SpeechInput.engine(ctx0) == "whisper") "google" else "whisper")
+                                    speech = app.mushin.data.SpeechInput.label(ctx0)
+                                    if (app.mushin.data.SpeechInput.engine(ctx0) == "whisper" && !app.mushin.data.WhisperModel.present(ctx0)) android.widget.Toast.makeText(ctx0, I18n.tr("Скачать модель можно на экране голоса"), android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            app.mushin.ui.screens.Setting.Haptics -> { app.mushin.ui.components.Haptics.set(ctx0, !app.mushin.ui.components.Haptics.on); hapticsOn = app.mushin.ui.components.Haptics.on }
+                            app.mushin.ui.screens.Setting.Lock -> {
+                                val act = ctx0 as? androidx.fragment.app.FragmentActivity
+                                when {
+                                    Lock.enabled -> Lock.set(ctx0, false)
+                                    !Lock.available(ctx0) -> android.widget.Toast.makeText(ctx0, I18n.tr("Сначала задай PIN, отпечаток или лицо в настройках телефона"), android.widget.Toast.LENGTH_LONG).show()
+                                    act != null -> Lock.prompt(act) { Lock.set(ctx0, true) }
+                                }
+                            }
+                        }
+                    },
+                    remindLabel = m.remindLabel(ex.reminders), lockOn = Lock.enabled, hapticsOn = hapticsOn, speechLabel = speech,
+                    worryLabel = if (ex.worryOn) Tone.fmt(ex.worryTime) else "Выкл",
+                )
+            }
+            Route.AboutMe -> {
+                val ex by m.extras.collectAsState()
+                app.mushin.ui.screens.AboutMeScreen(
+                    profile ?: Profile(), remember(entries, sleepList, ex.factEdits) { Patterns.facts(entries, sleepList, ex.factEdits) },
+                    remember(entries, sleepList) { app.mushin.data.AboutMe.marks(entries, sleepList) }, ex.factEdits.filterValues { it.isEmpty() }.keys.toList(),
+                    onBack = { m.back() }, onAnswer = { m.go(Route.EditProfile(it)) }, onAgain = { m.go(Route.EditProfile(null)) }, onFact = { k, v -> m.editFact(k, v) },
+                )
+            }
+            is Route.EditProfile -> OnboardingRoute(m, r.step)
             Route.LearnLog -> app.mushin.ui.screens.LearnLogScreen(onBack = { m.back() }, make = { m.learnLog(it) }, onSend = { m.sendLog(it) }, onSave = { t, uri -> m.saveLog(t, uri) })
             Route.Licenses -> app.mushin.ui.screens.LicensesScreen(onBack = { m.back() })
             Route.About -> app.mushin.ui.screens.AboutScreen(onBack = { m.back() })
@@ -695,7 +717,7 @@ fun MushinApp(m: AppModel = viewModel(factory = androidx.lifecycle.ViewModelProv
     val onTabs = m.route is Route.Tabs
     androidx.compose.runtime.LaunchedEffect(onTabs) { if (onTabs) { m.checkUpdate(ctx0.applicationContext, false); app.mushin.data.LibraryFeed.refresh(ctx0.applicationContext) } }
     val upd = m.update
-    if (upd != null && m.route is Route.Tabs && !Lock.shut && !m.care && !m.offerLock)
+    if (upd != null && (m.route is Route.Tabs || m.route == Route.Settings) && !Lock.shut && !m.care && !m.offerLock)
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             UpdateSheet(upd.version, upd.notes, onUpdate = { p, f -> m.runUpdate(p, f) }, onLater = { m.skipUpdate() })
         }

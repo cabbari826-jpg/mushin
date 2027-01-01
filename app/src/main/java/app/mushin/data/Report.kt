@@ -41,7 +41,7 @@ object Report {
                 appendLine(); appendLine(I18n.tr("Заметки после приёма:"))
                 visit.forEach { appendLine("• " + I18n.tr(Insights.whenLabel(Entry(at = it.at, text = "", felt = emptyList()), false)) + ": " + it.text) }
             }
-            val pats = Patterns.find(entries, sleep, since)
+            val pats = Patterns.find(entries, sleep, since, ex.factEdits)
             if (pats.isNotEmpty()) {
                 appendLine(); appendLine(I18n.tr("Повторяющиеся темы, сколько раз:"))
                 // only what the entries really say: typical steps are hints for the user, not facts for the doctor

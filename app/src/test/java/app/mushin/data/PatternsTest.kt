@@ -74,6 +74,19 @@ class PatternsTest {
         assertTrue(r, "Завал на работе: 2" in r); assertFalse(r, "Я не успею" in r || "Список дел" in r || "Сижу допоздна" in r)
     }
 
+    @Test fun factsAreCountedCorrectedAndRemoved() {
+        val es = listOf(e(1, 100, "$busy Листаю ленту", "Тревога" to 80), e(2, 50, "$busy Был в зале, стало легче", "Тревога" to 80), e(3, 20, "Гулял по парку. Не листал ленту"))
+        fun f(ed: Map<String, String> = emptyMap()) = Patterns.facts(es, emptyList(), ed)
+        assertEquals(setOf("Завал на работе", "Листаю ленту, залипаю", "Спорт", "Прогулка"), f().map { it.key }.toSet())
+        assertEquals(1, f().single { it.key == "Листаю ленту, залипаю" }.times)
+        val own = mapOf("Спорт" to "Тренажёры", "Завал на работе" to "")
+        assertTrue(f(own).none { it.key == "Завал на работе" }); assertTrue(f(own).filter { it.key == "Спорт" }.all { it.label == "Тренажёры" && it.edited })
+        assertTrue("a removed topic leaves the patterns", Patterns.find(es, emptyList(), edits = own).isEmpty())
+        val p = Patterns.find(es, emptyList(), edits = mapOf("Спорт" to "Тренажёры")).single(); assertEquals("Тренажёры", p.helped)
+        assertFalse(Patterns.find(es, emptyList(), edits = mapOf("Спорт" to "")).single().seen[3])
+        val r = Report.text(Profile(), es, emptyList(), emptyList(), 14, Extras(factEdits = own)); assertFalse(r, "Завал" in r)
+    }
+
     @Test fun shortNightsInWords() {
         assertEquals(null, helped("Спал часов десять", "Спал часов девять", title = "Короткий сон"))
         assertTrue(helped("Спал часа четыре", "Спал часов пять", title = "Короткий сон") != null)

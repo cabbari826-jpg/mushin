@@ -50,7 +50,7 @@ import java.time.LocalDate
 private val Section = ts(13f, 700, Mu.white(.6f), letterPx = 1.2f)
 private val StepKinds = listOf("Триггер" to Mu.Red, "Мысль" to Mu.Magenta, "Что делаю" to Mu.Yellow, "Что помогло" to Mu.Green)
 
-enum class Setting { Tremor, Close, About, Profile, Reminders, Word, Lang, Privacy, Backup, Lock, Haptics, Worry, Update, Speech, Licenses, LearnLog }
+enum class Setting { Tremor, Close, About, Reminders, Word, Lang, Privacy, Backup, Lock, Haptics, Worry, Update, Speech, Licenses, LearnLog }
 
 /** Prototype screen 13, tab «Я»: profile, my patterns, medicines, for the doctor, settings. */
 @Composable
@@ -66,16 +66,13 @@ fun MeScreen(
     onExport: (period: Int) -> Unit,
     onSetting: (Setting) -> Unit,
     onTab: (Tab) -> Unit,
-    remindLabel: String = "Утро и вечер",
     todayFx: Set<String> = emptySet(),
     onFx: (String) -> Unit = {},
     onTimeline: () -> Unit = {},
     onEditMed: (Long) -> Unit = {},
-    lockOn: Boolean = false,
-    hapticsOn: Boolean = true,
-    speechLabel: String = "Google",
-    worryLabel: String = "Выкл",
     onPdf: (period: Int) -> Unit = {},
+    onAbout: () -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     var open by rememberSaveable { mutableIntStateOf(0) }
     var period by rememberSaveable { mutableIntStateOf(1) }
@@ -126,10 +123,21 @@ fun MeScreen(
                                 }
                             }
                         }
+                        if (isOpen) T("Исправить или убрать", ts(14f, 700, Mu.SoftBlue), Modifier.tap("Исправить или убрать", onClick = onAbout).padding(vertical = 8.dp))
                     }
                 }
             }
             T("Цепочки собираются из слов в твоих записях за месяц. Под найденным шагом видно, из какой он записи. Остальное: общие подсказки, не про тебя лично.", ts(12f, 400, Mu.white(.55f), lineHeight = 1.5f), Modifier.padding(horizontal = 8.dp))
+
+            Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).tap("Обо мне", onClick = onAbout).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        T("Обо мне", ts(17f, 800))
+                        T("Твоя анкета и то, что заметило приложение. Всё можно поправить.", ts(13f, 400, Mu.white(.62f), lineHeight = 1.4f))
+                    }
+                    T("›", ts(18f, 400, Mu.white(.4f)))
+                }
+            }
 
             if (shown > 0) {
             T("ЛЕКАРСТВА", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
@@ -202,29 +210,12 @@ fun MeScreen(
 
             }
             if (shown > 2) {
-            T("НАСТРОЙКИ", Section, Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp))
-            val rows = listOf(
-                Triple("Замечать дрожь", if (profile.tremor) "Вкл" else "Выкл", Setting.Tremor),
-                Triple("Близкий человек для звонка", profile.closeName.ifEmpty { "Не задан" }, Setting.Close),
-                Triple("Анкета о себе", "", Setting.Profile),
-                Triple("Напоминания", remindLabel, Setting.Reminders),
-                Triple("Время для тревог", worryLabel, Setting.Worry),
-                Triple("Замок на вход", if (lockOn) "Вкл" else "Выкл", Setting.Lock),
-                Triple("Распознавание речи", speechLabel, Setting.Speech),
-                Triple("Виброотклик", if (hapticsOn) "Вкл" else "Выкл", Setting.Haptics),
-                Triple("О слове mushin", "", Setting.Word),
-                Triple("Язык", if (profile.lang == "en") "English" else "Русский", Setting.Lang),
-                Triple("Резервная копия", "Google и файл", Setting.Backup),
-                Triple("Журнал обучения", "", Setting.LearnLog),
-                Triple("Приватность и данные", "", Setting.Privacy),
-                Triple("Лицензии", "", Setting.Licenses),
-                Triple("Обновления", app.mushin.BuildConfig.VERSION_NAME, Setting.Update),
-            )
+            val rows = listOf(Triple("Настройки", "Напоминания, язык, замок, копия", onSettings), Triple("О слове mushin", "", { onSetting(Setting.Word) }))
             Glass(RoundedCornerShape(30.dp), Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                    rows.forEachIndexed { i, (l, v, s) ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(l) { onSetting(s) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            T(l, ts(16f, 600), Modifier.weight(1f)); T(v, ts(14f, 400, Mu.white(.55f))); T("›", ts(16f, 400, Mu.white(.4f)))
+                    rows.forEachIndexed { i, (l, v, go) ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(l, onClick = go).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) { T(l, ts(16f, 600)); if (v.isNotEmpty()) T(v, ts(13f, 400, Mu.white(.55f))) }; T("›", ts(16f, 400, Mu.white(.4f)))
                         }
                         if (i < rows.size - 1) Box(Modifier.fillMaxWidth().height(1.dp).background(Mu.white(.08f)))
                     }

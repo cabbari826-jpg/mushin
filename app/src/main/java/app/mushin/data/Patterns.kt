@@ -17,6 +17,11 @@ data class Pattern(
     val said: Boolean = false,
 )
 
+/** One thing the app noticed in the entries. [key] stays the same when the user words it differently in [label]. */
+data class Fact(val kind: Kind, val key: String, val label: String, val times: Int, val quote: String?, val edited: Boolean) {
+    enum class Kind { TRIGGER, THOUGHT, DOING, HELPED }
+}
+
 /**
  * Finds recurring chains in the entries, on the phone. For each trigger it counts the entries that
  * mention it (and nights of short sleep), then looks in those entries for the feeling that comes
@@ -115,7 +120,9 @@ object Patterns {
         cues.map { c -> rs.mapNotNull { r -> at(r, c.words, mine, done).firstOrNull()?.let { Found(c.label, r, it) } } }.filter { it.isNotEmpty() }.maxByOrNull { it.size }?.maxByOrNull { it.r.e.at }
     private fun heaviness(e: Entry) = e.felt.filter { it.name in heavy }.maxOfOrNull { it.intensity } ?: 0
 
-    fun find(entries: List<Entry>, sleep: List<Sleep>, since: LocalDate = LocalDate.now().minusDays(31)): List<Pattern> {
+    fun find(entries: List<Entry>, sleep: List<Sleep>, since: LocalDate = LocalDate.now().minusDays(31), edits: Map<String, String> = emptyMap()): List<Pattern> {
+        fun List<Cue>.own() = filter { edits[it.label] != "" }
+        fun own(label: String) = edits[label] ?: label
         val all = entries.sortedBy { it.at }
         val recent = all.filter { Insights.day(it).isAfter(since) }
         if (recent.isEmpty() && sleep.none { LocalDate.parse(it.day).isAfter(since) }) return emptyList()
@@ -123,6 +130,7 @@ object Patterns {
         val read = all.associate { it.id to Read(it) }
         fun Entry.read() = read.getValue(id)
         return triggers.mapIndexedNotNull { n, tr ->
+            if (edits[tr.title] == "") return@mapIndexedNotNull null
             // «она не отвечает» is about somebody else by its nature
             val spots = recent.mapNotNull { e -> at(e.read(), tr.words, mine = n > 0).firstOrNull()?.let { e to it } }.toMap()
             val hit = recent.filter { it in spots || tr.sleepUnder != null && (SleepHeard.parse(it.text)?.first ?: 24) in 1 until tr.sleepUnder }
@@ -138,14 +146,14 @@ object Patterns {
             val counts = group.flatMap { it.felt.map { f -> f.name } }.groupingBy { it }.eachCount()
             val feeling = counts.maxByOrNull { (n, c) -> c.toFloat() / group.size - (base[n] ?: 0).toFloat() / recent.size.coerceAtLeast(1) }?.takeIf { it.value >= 2 }?.key
 
-            val thought = top(thoughts, texts, mine = false)
-            val action = top(actions, texts, mine = true, done = true)
+            val thought = top(thoughts.own(), texts, mine = false)
+            val action = top(actions.own(), texts, mine = true, done = true)
             // what helped: next to «легче» in the same or the neighbouring sentence, or the next entry within a day with a lighter mood
             val helps = mutableListOf<Found>()
             fun look(r: Read, lighter: Boolean) {
                 // «легче не стало» is the opposite
                 val relief = at(r, reliefMarks).filter { r.ws.getOrNull(it.last + 1)?.w != "не" }.map { r.sentence(it.first) }
-                helpers.forEach { c ->
+                helpers.own().forEach { c ->
                     val spots = at(r, c.words, done = true)
                     val near = spots.firstOrNull { sp -> relief.any { kotlin.math.abs(it - r.sentence(sp.first)) <= 1 } }
                     if (near != null) helps += Found(c.label, r, near, said = true) else if (lighter && spots.isNotEmpty()) helps += Found(c.label, r, spots[0])
@@ -165,17 +173,29 @@ object Patterns {
             }.joinToString(", ").ifEmpty { null }
 
             Pattern(
-                tr.title,
-                if (tr.sleepUnder != null && shortNights.size >= hit.size) "Спал меньше ${tr.sleepUnder} часов" else tr.title,
-                thought?.label ?: tr.thought, action?.label ?: tr.action, helped?.label ?: tr.helped, times,
+                own(tr.title),
+                if (tr.sleepUnder != null && shortNights.size >= hit.size) "Спал меньше ${tr.sleepUnder} часов" else own(tr.title),
+                thought?.label?.let(::own) ?: tr.thought, action?.label?.let(::own) ?: tr.action, helped?.label?.let(::own) ?: tr.helped, times,
                 feeling, listOf(true, thought != null, action != null, helped != null), note,
                 listOf(spots.maxByOrNull { it.key.at }?.let { (e, sp) -> e.read().quote(sp) + ", " + Insights.shortDay(e) }, thought?.quote, action?.quote, helped?.quote), helped?.said == true,
             )
         }.sortedByDescending { it.times }
     }
 
-    fun timesLabel(n: Int): String {
-        val w = if (n % 10 in 2..4 && (n % 100 < 10 || n % 100 >= 20)) "раза" else "раз"
-        return "$n $w за месяц"
+    /** Everything the entries of the last three months say about the user, for «Обо мне». What they called wrong is left out. */
+    fun facts(entries: List<Entry>, sleep: List<Sleep>, edits: Map<String, String> = emptyMap(), since: LocalDate = LocalDate.now().minusDays(92)): List<Fact> {
+        val rs = entries.filter { Insights.day(it).isAfter(since) }.map { Read(it) }
+        fun List<Cue>.met(kind: Fact.Kind, mine: Boolean, done: Boolean) = filter { edits[it.label] != "" }.mapNotNull { c ->
+            val hits = rs.mapNotNull { r -> at(r, c.words, mine, done).firstOrNull()?.let { Found(c.label, r, it) } }
+            hits.maxByOrNull { it.r.e.at }?.let { Fact(kind, c.label, edits[c.label] ?: c.label, hits.size, it.quote, c.label in edits) }
+        }.sortedByDescending { it.times }
+        // found without the user's wording, so that the keys are the original ones
+        val chains = find(entries, sleep, since, edits.filterValues { it.isEmpty() })
+        return chains.map { Fact(Fact.Kind.TRIGGER, it.title, edits[it.title] ?: it.title, it.times, it.from[0], it.title in edits) } +
+            thoughts.met(Fact.Kind.THOUGHT, mine = false, done = false) + (actions + helpers).met(Fact.Kind.DOING, mine = true, done = true).sortedByDescending { it.times } +
+            chains.filter { it.said }.groupBy { it.helped }.map { (h, l) -> Fact(Fact.Kind.HELPED, h, edits[h] ?: h, l.size, l[0].from[3], h in edits) }
     }
+
+    fun timesWord(n: Int) = if (n % 10 in 2..4 && (n % 100 < 10 || n % 100 >= 20)) "раза" else "раз"
+    fun timesLabel(n: Int): String = "$n ${timesWord(n)} за месяц"
 }
